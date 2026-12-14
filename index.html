@@ -58,6 +58,12 @@
   --code-bg: #0e0e0d; --code-hl: rgba(217,89,38,.32);
   --shadow: 0 1px 2px rgba(0,0,0,.4);
 }
+.loopgif { margin: 18px auto; max-width: 760px; text-align: center; }
+.loopgif img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.loopgif .gif-dark { display: none; }
+:root[data-theme="dark"] .loopgif .gif-light { display: none; }
+:root[data-theme="dark"] .loopgif .gif-dark { display: block; }
+.loopgif figcaption { font-size: .9rem; color: var(--muted); margin-top: 6px; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
@@ -1365,6 +1371,11 @@ for name, p in events.items():
   <p>Compare the weather in a desert city and in a city where the weather changes every day. In the desert, tomorrow is almost always sunny, so a forecast tells you very little: low entropy. In the changing city you really don't know what tomorrow brings, so the forecast is worth a lot: high entropy.</p>
   <div class="formula">H(p) = −Σ p(x) log₂(p(x))<small>for every outcome x: its probability p(x) × its surprise −log₂(p(x)), then add them all (Σ means "add up"). The same as Σ p(x) × log₂(1/p(x))</small></div>
   <p><b>Notation:</b> H(p) means the entropy of the whole distribution p (lesson 1); p(x) is the probability that p gives to one outcome x.</p>
+  <figure class="loopgif">
+    <img class="gif-light" src="images/surprise-entropy-loop.gif" width="1080" height="608" loading="lazy" alt="Looping animation, 84 seconds. It opens with the idea: a certain event (100%) is no surprise and gives 0 bits, a 50/50 event gives 1 bit, and surprise (self-information) is I(x) = −log₂ p(x). Then five sources, each with chance bars, surprise bars, the shares p × I(x) stacking into the entropy bar, a dot on the surprise curve and a marker on an entropy ruler: the sun rises (100%, 0 bits, entropy 0); a fair coin (50/50, 1 bit each, entropy 1 bit); a die (1/6 each, 2.58 bits each, entropy 2.58 bits); rain with a 40% forecast (rain 1.32 bits, no rain 0.74 bits, entropy 0.97 bits); a 1-in-a-million lottery (win 19.93 bits, lose 0.0000014 bits, entropy about 0.00002 bits). Takeaway: surprise is about one outcome, entropy H = Σ p(x) × I(x) is the average over the whole source, and a rare outcome is not the same as an uncertain source.">
+    <img class="gif-dark" src="images/surprise-entropy-loop-dark.gif" width="1080" height="608" loading="lazy" alt="Looping animation, 84 seconds. It opens with the idea: a certain event (100%) is no surprise and gives 0 bits, a 50/50 event gives 1 bit, and surprise (self-information) is I(x) = −log₂ p(x). Then five sources, each with chance bars, surprise bars, the shares p × I(x) stacking into the entropy bar, a dot on the surprise curve and a marker on an entropy ruler: the sun rises (100%, 0 bits, entropy 0); a fair coin (50/50, 1 bit each, entropy 1 bit); a die (1/6 each, 2.58 bits each, entropy 2.58 bits); rain with a 40% forecast (rain 1.32 bits, no rain 0.74 bits, entropy 0.97 bits); a 1-in-a-million lottery (win 19.93 bits, lose 0.0000014 bits, entropy about 0.00002 bits). Takeaway: surprise is about one outcome, entropy H = Σ p(x) × I(x) is the average over the whole source, and a rare outcome is not the same as an uncertain source.">
+    <figcaption>Surprise (self-information) is about one outcome; entropy is its average over the whole source. Five everyday sources, from the sun to a lottery.</figcaption>
+  </figure>
   <p>The demo has two modes. <b>Coin</b> lets you change how biased a coin is (how often it lands heads) and draws the entropy curve. <b>Weather</b> has four outcomes (sunny, cloudy, rainy, snowy) with a slider each. In both, the table under the bars shows every term of the formula: probability, surprise and their product.</p>
 
   <div class="w-ent">

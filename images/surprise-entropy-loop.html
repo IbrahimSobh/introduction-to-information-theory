@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Surprise and entropy: how much information?</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  #stage { position: relative; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<script>
+// Source scene for images/surprise-entropy-loop.gif (lessons 3 and 4: surprise and entropy).
+// Render: python render_gif.py surprise-entropy-loop.html out.gif --theme warm --fps 12 --width 1080
+// Design rules agreed with the author: slow pace, no fade-ins (things appear at once or bars grow),
+// chance bars in percent, surprise and entropy bars on one shared bits scale, named equations in every step.
+// ===== CONFIG =====
+const W = 1280, H = 720;
+const DURATION = 84;
+const PARAMS = new URLSearchParams(location.search);
+// colours follow the course page (index.html :root and :root[data-theme="dark"])
+const THEMES = {
+  warm: { bg: '#f4f4f1', card: '#fcfcfb', surf: '#efeee9', line: '#dcdbd4', ink: '#0b0b0b', ink2: '#52514e', muted: '#6b6a65',
+          o1: '#246abd', o2: '#1baf7a', hot: '#eb6834', vio: '#6250d6', onbar: '#ffffff' },
+  dark: { bg: '#121211', card: '#1a1a19', surf: '#242422', line: '#353532', ink: '#f0efec', ink2: '#c3c2b7', muted: '#8e8d86',
+          o1: '#4a93ea', o2: '#199e70', hot: '#e8703f', vio: '#9085e9', onbar: '#0b0b0b' },
+};
+const THEME = PARAMS.get('theme') || 'warm';
+const C = THEMES[THEME] || THEMES.warm;
+const FONT = '"Inter", "Segoe UI", Arial, sans-serif';
+
+// ===== HELPERS =====
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const grow = (r, a, d = 1.0) => easeInOut(clamp((r - a) / d));   // 0..1, used for growing bars (no fades)
+const rrect = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+function txt(s, x, y, size, weight = 400, color = C.ink, align = 'left') {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color;
+  ctx.textAlign = align; ctx.fillText(s, x, y); ctx.textAlign = 'left';
+}
+function tw(s, size, weight = 400) { ctx.font = `${weight} ${size}px ${FONT}`; return ctx.measureText(s).width; }
+// a line of [text, bold?] pieces, centred on x
+function rich(parts, x, y, size, color = C.ink) {
+  const total = parts.reduce((a, [s, b]) => a + tw(s, size, b ? 800 : 400), 0);
+  let cx = x - total / 2;
+  for (const [s, b] of parts) { txt(s, cx, y, size, b ? 800 : 400, color); cx += tw(s, size, b ? 800 : 400); }
+}
+const lg = p => -Math.log2(p);
+
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+document.getElementById('stage').style.cssText += `width:${W}px;height:${H}px`;
+const ctx = cv.getContext('2d', { willReadFrequently: true });
+
+// ===== STORY =====
+const STEPS = ['Idea', 'Sun', 'Coin', 'Die', 'Rain', 'Lottery', 'Takeaway'];
+const START = [0, 13, 23, 33, 43, 55, 68];          // seconds; Takeaway runs to DURATION, then a hard cut to Idea
+const CASES = [null,
+  { key: 'sun', why: 'The sun will rise: you already know. No question to ask, nothing to send.',
+    o: [{ l: 'Rises', p: 1, pt: '100%', i: 0, it: '0 bits', sh: '1 × 0 = 0', dot: 'rises: 0 bits' }],
+    H: 0, Ht: '0 bits', s2: ['I(rises) = −log₂ 1 = 0 bits'], e2: ['H = 1 × 0 = 0 bits'] },
+  { key: 'coin', why: 'Heads or tails: one yes/no answer settles it. 1 bit = one fair yes/no answer.',
+    o: [{ l: 'Heads', p: .5, pt: '50%', i: 1, it: '1 bit', sh: '0.5 × 1 = 0.5', dot: 'heads = tails: 1 bit' },
+        { l: 'Tails', p: .5, pt: '50%', i: 1, it: '1 bit', sh: '0.5 × 1 = 0.5', dot: null }],
+    H: 1, Ht: '1 bit', s2: ['I(heads) = I(tails) = −log₂ 0.5 = 1 bit'], e2: ['H = 0.5 × 1 + 0.5 × 1 = 1 bit'] },
+  { key: 'die', why: '6 equal faces: between 2 and 3 yes/no answers (2.58 on average over many rolls).', six: true,
+    o: [{ l: 'Each face (×6)', p: 1 / 6, pt: '1/6', i: 2.585, it: '2.58 bits', sh: '1/6 × 2.58 = 0.43, six times', dot: 'each face: 2.58 bits' }],
+    H: 2.585, Ht: '2.58 bits', s2: ['I(each face) = −log₂ (1/6) ≈ 2.58 bits'], e2: ['H = 6 × (1/6 × 2.58) ≈ 2.58 bits'] },
+  { key: 'rain', why: 'Rain (40%) is rarer than no rain (60%), so hearing "rain" is bigger news.',
+    o: [{ l: 'Rain', p: .4, pt: '40%', i: 1.322, it: '1.32 bits', sh: '0.4 × 1.32 = 0.53', dot: 'rain: 1.32', dotLeft: true },
+        { l: 'No rain', p: .6, pt: '60%', i: .737, it: '0.74 bits', sh: '0.6 × 0.74 = 0.44', dot: 'no rain: 0.74' }],
+    H: .971, Ht: '0.97 bits', s2: ['I(rain) = −log₂ 0.4 ≈ 1.32 bits', 'I(no rain) = −log₂ 0.6 ≈ 0.74 bits'],
+    e2: ['H = 0.4 × 1.32 + 0.6 × 0.74 ≈ 0.97 bits'] },
+  { key: 'lottery', why: 'Win: huge surprise × tiny chance. Lose: tiny surprise × huge chance. Both shares are tiny.',
+    o: [{ l: 'Win', p: 1e-6, pt: '1 in a million', i: 19.93, it: '19.93 bits', sh: '0.000001 × 19.93 = 0.00002', dot: 'win: 19.93 bits ↑' },
+        { l: 'Lose', p: .999999, pt: '99.9999%', i: 0.0000014, it: '0.0000014 bits', sh: '0.999999 × 0.0000014 = 0.0000014', dot: 'lose: ≈ 0 bits', dotLeft: true }],
+    H: 0.0000214, Ht: '≈ 0.00002 bits', s2: ['I(win) = −log₂ 0.000001 ≈ 19.93 bits', 'I(lose) = −log₂ 0.999999 ≈ 0.0000014 bits'],
+    e2: ['H ≈ 0.00002 + 0.0000014 ≈ 0.00002 bits', 'almost no uncertainty'] },
+];
+// inside each case step (seconds after its start): chance bars, then surprise, then shares and entropy, then the ruler
+const T_CH = 0.4, T_SU = 2.4, T_SH = 4.8, T_RU = 7.0;
+
+// ===== LAYOUT =====
+const ROW0 = 226, ROWH = 48, BARH = 32;
+const XC = 230, WC = 210;                 // chance bar: 0..100%
+const XS = 480, BPB = 60;                 // bits bars: 60 px per bit, 0..3 bits
+const XSH = 860;                          // share text
+const HY = ROW0 + 2 * ROWH + 8;           // entropy bar row
+const EQ = { x: 40, y: 420, w: 620, h: 272 };
+// surprise curve
+const PX = p => 790 + 410 * p, PY = b => 652 - Math.min(b, 5) * 34;
+// entropy ruler: beside the entropy bar, so each H value lands on it
+const RX = b => 910 + b * 100, RY = 384;
+
+function tag(s, x, y, size, weight, color, align = 'left') {
+  const w = tw(s, size, weight), x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+  rrect(x0 - 5, y - size + 1, w + 10, size + 7, 5); ctx.fillStyle = C.bg; ctx.fill();
+  txt(s, x, y, size, weight, color, align);
+}
+function stepBar(cur, cy) {
+  const size = 19, h = 38, gap = 8;
+  const ws = STEPS.map(n => tw(n, size, 700) + 30);
+  let x = W / 2 - (ws.reduce((a, b) => a + b, 0) + gap * (STEPS.length - 1)) / 2;
+  STEPS.forEach((n, i) => {
+    const on = i === cur;
+    rrect(x, cy - h / 2, ws[i], h, h / 2);
+    ctx.fillStyle = on ? C.ink : C.card; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = on ? C.ink : C.line; ctx.stroke();
+    txt(n, x + ws[i] / 2, cy + 7, size, 700, on ? C.bg : C.muted, 'center');
+    x += ws[i] + gap;
+  });
+}
+
+// ===== IDEA CARD =====
+function idea(r) {
+  const show = a => r >= a;
+  txt('What is the information in an event?', W / 2, 200, 42, 800, C.ink, 'center');
+  if (show(1.2)) txt('Information theory measures news.', W / 2, 262, 28, 400, C.ink2, 'center');
+  if (show(2.6)) rich([['A ', 0], ['certain', 1], [' event (100%) is ', 0], ['no surprise', 1], [': it tells you nothing new.', 0]], W / 2, 314, 28);
+  if (show(4.2)) rich([['A ', 0], ['rare', 1], [' event is a ', 0], ['big surprise', 1], [': it tells you a lot.', 0]], W / 2, 360, 28);
+  if (show(5.8)) txt('So we need a number that grows as the event gets rarer:', W / 2, 420, 26, 400, C.ink2, 'center');
+  if (show(7.2)) {
+    const s = 'Surprise (self-information):  I(x) = −log₂ p(x)  bits', bw = tw(s, 32, 800) + 60;
+    rrect(W / 2 - bw / 2, 440, bw, 64, 14); ctx.fillStyle = C.surf; ctx.fill();
+    txt(s, W / 2, 483, 32, 800, C.ink, 'center');
+  }
+  if (show(9.0)) txt('Why −log₂ p(x)?', W / 2, 564, 26, 800, C.ink, 'center');
+  if (show(9.8)) rich([['•  ', 0], ['Certain (100%) → 0 bits.', 1], ['  No news, nothing to ask.', 0]], W / 2, 606, 26);
+  if (show(11.0)) rich([['•  ', 0], ['50/50 → 1 bit.', 1], ['  One yes/no answer settles it.', 0]], W / 2, 648, 26);
+}
+
+// ===== CASE STEP =====
+function eqBox(lines) {
+  rrect(EQ.x, EQ.y, EQ.w, EQ.h, 14); ctx.fillStyle = C.surf; ctx.fill();
+  let y = EQ.y + 40;
+  for (const [s, kind] of lines) {
+    if (kind === 'gap') { y += 14; continue; }
+    if (kind === 'head') txt(s, EQ.x + 22, y, 22, 800, C.ink);
+    else txt(s, EQ.x + 40, y, 21, 400, C.ink2);
+    y += 32;
+  }
+}
+
+function curveAxes(title = 'Surprise curve: one outcome') {
+  txt(title, 720, 446, 20, 800, C.ink);
+  ctx.strokeStyle = C.muted; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(PX(0), PY(0)); ctx.lineTo(PX(1) + 8, PY(0)); ctx.moveTo(PX(0), PY(0)); ctx.lineTo(PX(0), PY(5) - 6); ctx.stroke();
+  ctx.beginPath();
+  for (let k = 0; k <= 90; k++) { const p = 0.032 + k * (0.968 / 90); const x = PX(p), y = PY(lg(p)); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.strokeStyle = C.hot; ctx.lineWidth = 3; ctx.stroke();
+  [[0, '0'], [2, '2'], [4, '4']].forEach(([b, s]) => txt(s, PX(0) - 8, PY(b) + 6, 16, 400, C.muted, 'right'));
+  txt('bits', PX(0) - 8, PY(5) - 2, 16, 400, C.muted, 'right');
+  txt('0', PX(0), PY(0) + 22, 16, 400, C.muted, 'center');
+  txt('chance p = 0.5', PX(.5), PY(0) + 22, 16, 400, C.muted, 'center');
+  txt('1', PX(1), PY(0) + 22, 16, 400, C.muted, 'center');
+}
+function rulerAxes() {
+  txt('Entropy ruler', 884, 382, 18, 800, C.ink, 'right');
+  txt('left = predictable,', 884, 402, 15, 400, C.muted, 'right');
+  txt('right = uncertain', 884, 420, 15, 400, C.muted, 'right');
+  ctx.strokeStyle = C.muted; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(RX(0), RY); ctx.lineTo(RX(3), RY); ctx.stroke();
+  [0, 1, 2, 3].forEach(b => {
+    ctx.beginPath(); ctx.moveTo(RX(b), RY - 6); ctx.lineTo(RX(b), RY + 6); ctx.stroke();
+    txt(b === 3 ? '3 bits' : String(b), RX(b), RY + 24, 15, 400, C.muted, 'center');
+  });
+}
+// two label levels, placed so no two labels overlap
+const RLAB = { sun: ['sun 0', -16, 'left', -4], lottery: ['lottery ≈ 0', -38, 'left', -4], rain: ['rain 0.97', -16, 'left', 10],
+               coin: ['coin 1', -38, 'left', 10], die: ['die 2.58', -16, 'center', 0] };
+function dotsAndMarkers(upto, cur, r) {
+  // earlier cases: grey; the current case: coloured, appearing at its own moments
+  for (let k = 1; k <= upto; k++) {
+    const c = CASES[k], now = k === cur;
+    if (now && r < T_SU + 1.0) {} else c.o.forEach((o, j) => {
+      if (j > 0 && c.o[0].dot && !o.dot) return;   // same point as the first outcome (fair coin): one dot, one label
+      const col = now ? (j ? C.o2 : C.o1) : C.muted;
+      if (o.i > 5) {
+        const x = PX(0.032);
+        ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, PY(5) + 14); ctx.lineTo(x, PY(5) - 6); ctx.stroke();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, PY(5) - 14); ctx.lineTo(x - 6, PY(5) - 4); ctx.lineTo(x + 6, PY(5) - 4); ctx.fill();
+        if (now) tag(o.dot, x + 14, PY(5) + 8, 17, 700, col);
+        return;
+      }
+      const x = PX(o.p), y = PY(o.i);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, now ? 8 : 5.5, 0, 7); ctx.fill();
+      if (now && o.dot) {
+        if (o.dotLeft || o.p > 0.8) tag(o.dot, x - 14, y - 12, 17, 700, col, 'right');
+        else tag(o.dot, x + 14, y - 12, 17, 700, col);
+      }
+    });
+    if (now && r < T_RU) continue;
+    const L = RLAB[c.key], x = RX(c.H);
+    ctx.fillStyle = now ? C.vio : C.muted; ctx.beginPath(); ctx.arc(x, RY, now ? 9 : 6, 0, 7); ctx.fill();
+    txt(L[0], x + L[3], RY + L[1], 15, now ? 800 : 400, now ? C.vio : C.muted, L[2]);
+  }
+}
+
+function caseStep(k, r) {
+  const c = CASES[k];
+  txt(c.why, W / 2, 168, 24, 600, C.ink2, 'center');
+  txt('outcome', 60, 210, 17, 400, C.muted);
+  txt('chance p  (0 to 100%)', XC, 210, 17, 400, C.muted);
+  txt('surprise I(x)  (bits)', XS, 210, 17, 400, C.muted);
+  txt('share = p × I(x)', XSH, 210, 17, 400, C.muted);
+  const gc = grow(r, T_CH), gs = grow(r, T_SU);
+  c.o.forEach((o, j) => {
+    const y = ROW0 + j * ROWH, col = j ? C.o2 : C.o1;
+    txt(o.l, 60, y + 24, 23, 800, C.ink);
+    // chance bar (percent)
+    rrect(XC, y, WC, BARH, 5); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+    const pw = Math.max(WC * o.p, 2) * gc;
+    if (pw > 0.5) { rrect(XC, y, pw, BARH, 5); ctx.fillStyle = col; ctx.fill(); }
+    if (gc >= 1) {
+      if (WC * o.p > 90) txt(o.pt, XC + WC * o.p / 2, y + 23, 19, 700, C.onbar, 'center');
+      else txt(o.pt, XC + WC * o.p + 10, y + 23, 19, 700, C.ink2);
+    }
+    // surprise bar (bits)
+    rrect(XS, y, 3 * BPB, BARH, 5); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+    if (r >= T_SU) {
+      const iw = Math.min(o.i, 3) * BPB * gs;
+      if (iw > 0.5) { rrect(XS, y, iw, BARH, 5); ctx.fillStyle = col; ctx.fill(); }
+      if (gs >= 1) {
+        if (o.i > 3) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(XS + 3 * BPB + 3, y); ctx.lineTo(XS + 3 * BPB + 17, y + BARH / 2); ctx.lineTo(XS + 3 * BPB + 3, y + BARH); ctx.fill(); }
+        txt(o.it, XS + 3 * BPB + (o.i > 3 ? 24 : 12), y + 23, 20, 700, C.ink);
+      }
+    }
+    if (r >= T_SH) txt(o.sh, XSH, y + 23, 20, 800, col);
+  });
+  // entropy bar: the shares stacked on the same bits scale
+  txt('Entropy H', 60, HY + 24, 23, 800, C.ink);
+  txt('sum of the shares', XC, HY + 23, 18, 400, C.muted);
+  rrect(XS, HY, 3 * BPB, BARH, 5); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+  if (r >= T_SH) {
+    const pieces = c.six ? Array.from({ length: 6 }, () => [c.H / 6, C.o1]) : c.o.map((o, j) => [o.p * o.i, j ? C.o2 : C.o1]);
+    let x = XS;
+    pieces.forEach(([v, col], n) => {
+      const g = grow(r, T_SH + 0.3 + n * 0.35, 0.6), w = v * BPB * g;
+      if (w > 0.4) { ctx.fillStyle = col; ctx.fillRect(x, HY, w, BARH); ctx.strokeStyle = C.bg; ctx.lineWidth = 2; ctx.strokeRect(x, HY, w, BARH); }
+      x += v * BPB * g;
+    });
+    if (r >= T_SH + 0.9 + pieces.length * 0.35) txt(c.Ht, XS + 3 * BPB + 12, HY + 23, 22, 800, C.vio);
+  }
+  [0, 1, 2, 3].forEach(b => {
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(XS + b * BPB, HY + BARH + 2); ctx.lineTo(XS + b * BPB, HY + BARH + 8); ctx.stroke();
+    txt(b === 3 ? '3 bits' : String(b), XS + b * BPB, HY + BARH + 26, 16, 400, C.muted, 'center');
+  });
+  // the two named equations, filled in with this step's numbers
+  const lines = [['Surprise (self-information):   I(x) = −log₂ p(x)', 'head']];
+  if (r >= T_SU) c.s2.forEach(s => lines.push([s, 'num']));
+  lines.push(['', 'gap']);
+  lines.push(['Entropy (average surprise):   H = Σ p(x) × I(x)', 'head']);
+  if (r >= T_SH) c.e2.forEach(s => lines.push([s, 'num']));
+  eqBox(lines);
+  curveAxes(); rulerAxes();
+  dotsAndMarkers(k, k, r);
+}
+
+// ===== TAKEAWAY =====
+function takeaway() {
+  txt('Surprise is about one outcome. Entropy is the average over the whole source.', W / 2, 168, 24, 600, C.ink2, 'center');
+  rrect(40, 190, 1200, 132, 14); ctx.fillStyle = C.surf; ctx.fill();
+  txt('Surprise (self-information):   I(x) = −log₂ p(x)', 64, 236, 26, 800, C.ink);
+  txt('one outcome: the rarer it is, the more bits', 760, 236, 20, 400, C.ink2);
+  txt('Entropy (average surprise):   H = Σ p(x) × I(x)', 64, 292, 26, 800, C.ink);
+  txt('the whole source: how uncertain, on average', 760, 292, 20, 400, C.ink2);
+  const rows = [['Sun', '100%', '0', '0'], ['Coin', '50% / 50%', '1 / 1', '1'], ['Die', '1/6 each', '2.58 each', '2.58'],
+                ['Rain', '40% / 60%', '1.32 / 0.74', '0.97'], ['Lottery', '1 in a million / 99.9999%', '19.93 / 0.0000014', '≈ 0.00002']];
+  txt('source', 60, 360, 17, 400, C.muted); txt('chance p', 160, 360, 17, 400, C.muted);
+  txt('surprise I(x), bits', 420, 360, 17, 400, C.muted); txt('entropy H, bits', 600, 360, 17, 400, C.muted);
+  rows.forEach((r, j) => {
+    const y = 394 + j * 34;
+    txt(r[0], 60, y, 20, 800, C.ink); txt(r[1], 160, y, 20, 400, C.ink);
+    txt(r[2], 420, y, 20, 400, C.ink); txt(r[3], 600, y, 20, 800, C.vio);
+  });
+  txt('Rare outcome ≠ uncertain source:', 60, 594, 23, 800, C.ink);
+  txt('the lottery has the biggest surprise,', 60, 628, 22, 400, C.ink2);
+  txt('but almost zero entropy.', 60, 660, 22, 400, C.ink2);
+  curveAxes(); rulerAxes();
+  dotsAndMarkers(5, -1, 99);
+  // labels for the ruler markers in the takeaway
+}
+
+function draw(t) {
+  const s = t >= DURATION ? 0 : t;        // hard cut back to the Idea card, no fade
+  let cur = 0;
+  for (let i = 0; i < START.length; i++) if (s >= START[i]) cur = i;
+  const r = s - START[cur];
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  txt('Surprise and entropy: how much information?', W / 2, 54, 34, 800, C.ink, 'center');
+  stepBar(cur, 104);
+  if (cur === 0) idea(r);
+  else if (cur === 6) takeaway();
+  else caseStep(cur, r);
+}
+
+// ===== CLOCK =====
+window.seek = s => draw(clamp(s, 0, DURATION));
+window.DURATION = DURATION; window.W = W; window.H = H;
+window.ready = document.fonts.ready.then(() => { window.seek(0); return true; });
+if (!location.search.includes('render')) {
+  const t0 = performance.now();
+  (function loop() { window.seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
