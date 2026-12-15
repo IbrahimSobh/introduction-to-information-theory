@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Entropy of a coin: how uncertain is one toss?</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  #stage { position: relative; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<script>
+// Source scene for images/coin-entropy-loop.gif (lesson 4: entropy of a coin).
+// Render: python render_gif.py coin-entropy-loop.html out.gif --theme warm --fps 12 --width 1080
+// Same style as surprise-entropy-loop.html: slow pace, no fade-ins (things appear at once or bars grow),
+// one colour per coin, used for its dot on the curve, its bars and its numbers.
+// ===== CONFIG =====
+const W = 1280, H = 720;
+const DURATION = 62;
+const PARAMS = new URLSearchParams(location.search);
+// colours follow the course page (index.html :root and :root[data-theme="dark"]); *T = the same colour, readable as text
+const THEMES = {
+  warm: { bg: '#f4f4f1', card: '#fcfcfb', surf: '#efeee9', line: '#dcdbd4', ink: '#0b0b0b', ink2: '#52514e', muted: '#6b6a65',
+          green: '#1baf7a', greenT: '#0d7a52', orange: '#eb6834', orangeT: '#b8481c', blue: '#246abd', blueT: '#1d5aa8',
+          vio: '#6250d6', vioT: '#5040c0' },
+  dark: { bg: '#121211', card: '#1a1a19', surf: '#242422', line: '#353532', ink: '#f0efec', ink2: '#c3c2b7', muted: '#8e8d86',
+          green: '#199e70', greenT: '#3cc99a', orange: '#e8703f', orangeT: '#f2925f', blue: '#4a93ea', blueT: '#7ab0f2',
+          vio: '#9085e9', vioT: '#a89ef0' },
+};
+const THEME = PARAMS.get('theme') || 'warm';
+const C = THEMES[THEME] || THEMES.warm;
+const FONT = '"Inter", "Segoe UI", Arial, sans-serif';
+
+// ===== HELPERS =====
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const grow = (r, a, d = 1.0) => easeInOut(clamp((r - a) / d));
+const rrect = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+function txt(s, x, y, size, weight = 400, color = C.ink, align = 'left') {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color;
+  ctx.textAlign = align; ctx.fillText(s, x, y); ctx.textAlign = 'left';
+}
+function tw(s, size, weight = 400) { ctx.font = `${weight} ${size}px ${FONT}`; return ctx.measureText(s).width; }
+// a line of [text, colour or null, bold?] pieces; align 'left' or 'center'
+function rich(parts, x, y, size, align = 'left') {
+  const total = parts.reduce((a, [s, , b]) => a + tw(s, size, b ? 800 : 400), 0);
+  let cx = align === 'center' ? x - total / 2 : x;
+  for (const [s, col, b] of parts) { txt(s, cx, y, size, b ? 800 : 400, col || C.ink); cx += tw(s, size, b ? 800 : 400); }
+}
+const Hb = p => (p <= 0 || p >= 1) ? 0 : -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p));
+
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+document.getElementById('stage').style.cssText += `width:${W}px;height:${H}px`;
+const ctx = cv.getContext('2d', { willReadFrequently: true });
+
+// ===== STORY =====
+const STEPS = ['Idea', 'Always heads', 'Fair coin', '90% heads', 'Every coin', 'Takeaway'];
+const START = [0, 10, 20, 30, 41, 53];          // seconds; Takeaway runs to DURATION, then a hard cut to Idea
+const COINS = {
+  always: { p: 1, name: 'Always heads', col: () => C.green, colT: () => C.greenT, feel: 'certain', Ht: '0 bits',
+    face: 'heads', ph: '100%', pt: '0%',
+    calc: () => [['p(heads) = 1,  p(tails) = 0', null]],
+    sub: () => [['H(X) = −1 × log₂ 1 = −1 × 0 = ', null], ['0 bits', C.greenT, 1]],
+    say: 'You know the answer before the toss: no uncertainty at all. Entropy is zero when X always takes the same value.' },
+  fair: { p: .5, name: 'Fair coin', col: () => C.blue, colT: () => C.blueT, feel: 'completely unsure', Ht: '1 bit',
+    face: '?', ph: '50%', pt: '50%',
+    sub: () => [['H(X) = −½ log₂ ½ − ½ log₂ ½ = ½ + ½ = ', null], ['1 bit', C.blueT, 1]],
+    say: 'Heads and tails are equally likely, so you can only guess. Entropy is largest when every value is equally likely.' },
+  ninety: { p: .9, name: '90% heads', col: () => C.orange, colT: () => C.orangeT, feel: 'a little unsure', Ht: '0.47 bits',
+    face: 'heads?', ph: '90%', pt: '10%',
+    sub: () => [['H(X) = −0.9 log₂ 0.9 − 0.1 log₂ 0.1 = 0.137 + 0.332 = ', null], ['0.47 bits', C.orangeT, 1]],
+    say: 'You are fairly sure it lands heads, so you are only a little unsure. The entropy sits between 0 and 1 bit.' },
+};
+const ORDER = ['always', 'fair', 'ninety'];
+
+// ===== PARTS =====
+function stepBar(cur, cy) {
+  const size = 19, h = 38, gap = 8;
+  const ws = STEPS.map(n => tw(n, size, 700) + 30);
+  let x = W / 2 - (ws.reduce((a, b) => a + b, 0) + gap * (STEPS.length - 1)) / 2;
+  STEPS.forEach((n, i) => {
+    const on = i === cur;
+    rrect(x, cy - h / 2, ws[i], h, h / 2);
+    ctx.fillStyle = on ? C.ink : C.card; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = on ? C.ink : C.line; ctx.stroke();
+    txt(n, x + ws[i] / 2, cy + 7, size, 700, on ? C.bg : C.muted, 'center');
+    x += ws[i] + gap;
+  });
+}
+
+// the entropy curve, right side
+const PX0 = 760, PX1 = 1200, PY0 = 430, PY1 = 200;      // p = 0..1 on x, H = 0..1 bit on y
+const cx_ = p => PX0 + (PX1 - PX0) * p, cy_ = h => PY0 - (PY0 - PY1) * h;
+function curve(done) {
+  ctx.lineWidth = 2; ctx.strokeStyle = C.muted;
+  ctx.beginPath(); ctx.moveTo(PX0, PY1 - 20); ctx.lineTo(PX0, PY0); ctx.lineTo(PX1 + 14, PY0); ctx.stroke();
+  ctx.setLineDash([6, 8]); ctx.strokeStyle = C.line;
+  ctx.beginPath(); ctx.moveTo(PX0, PY1); ctx.lineTo(PX1, PY1); ctx.stroke(); ctx.setLineDash([]);
+  txt('1 bit', PX0 - 12, PY1 + 7, 20, 400, C.muted, 'right');
+  txt('0', PX0 - 12, PY0 + 7, 20, 400, C.muted, 'right');
+  txt('entropy H(X)', PX0 - 12, PY1 - 32, 20, 700, C.vioT, 'right');
+  [[0, '0'], [.5, '0.5'], [1, '1']].forEach(([p, s]) => txt(s, cx_(p), PY0 + 30, 20, 400, C.muted, 'center'));
+  txt('p = chance of heads', (PX0 + PX1) / 2, PY0 + 60, 20, 400, C.muted, 'center');
+  ctx.lineWidth = 5; ctx.strokeStyle = C.vio; ctx.beginPath();
+  for (let i = 0; i <= 200 * done; i++) { const p = i / 200; i ? ctx.lineTo(cx_(p), cy_(Hb(p))) : ctx.moveTo(cx_(p), cy_(Hb(p))); }
+  ctx.stroke();
+}
+// a coin's dot on the curve with its coloured label; rise 0..1 lifts the dot from the axis onto the curve
+function dot(key, rise = 1, big = false) {
+  const c = COINS[key], x = cx_(c.p), y = PY0 - (PY0 - cy_(Hb(c.p))) * rise;
+  ctx.beginPath(); ctx.arc(x, y, big ? 14 : 10, 0, 7); ctx.fillStyle = c.col(); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = C.bg; ctx.stroke();
+  if (rise < 1) return;
+  const lab = `${c.name}: ${c.Ht}`;
+  const pos = { always: [x - 18, y - 24, 'right'], fair: [x, y - 28, 'center'], ninety: [x - 24, y + 40, 'right'] }[key];
+  txt(lab, pos[0], pos[1], big ? 24 : 20, 800, c.colT(), pos[2]);
+}
+// left panel: coin face, chance bar, uncertainty meter, result
+function coinPanel(p, col, colT, face, label, Htext, r, bar = 1, meter = 1, showH = true) {
+  const x0 = 80;
+  ctx.beginPath(); ctx.arc(x0 + 80, 236, 74, 0, 7);
+  ctx.fillStyle = C.card; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = col; ctx.stroke();
+  txt(face, x0 + 80, 246, face.length > 2 ? 26 : 40, 800, colT, 'center');
+  txt(label, x0 + 190, 200, 30, 800, colT);
+  // chance bar: heads in the coin colour, tails in grey
+  const bx = x0 + 190, bw = 400, by = 220, bh = 34;
+  rrect(bx, by, bw, bh, 6); ctx.fillStyle = C.surf; ctx.fill();
+  const hw = bw * p * bar;
+  if (hw > 0) { rrect(bx, by, hw, bh, 6); ctx.fillStyle = col; ctx.fill(); }
+  if ((1 - p) * bar > 0) { rrect(bx + bw * p, by, bw * (1 - p) * bar, bh, 6); ctx.fillStyle = C.muted; ctx.fill(); }
+  txt(`heads ${Math.round(p * 100)}%`, bx, by + 66, 22, 700, colT);
+  txt(`tails ${Math.round((1 - p) * 100)}%`, bx + bw, by + 66, 22, 700, C.ink2, 'right');
+  // uncertainty meter, 0 to 1 bit
+  txt('uncertainty before the toss', x0, 348, 22, 400, C.ink2);
+  rrect(x0, 362, 590, 26, 13); ctx.fillStyle = C.surf; ctx.fill();
+  const mw = 590 * Hb(p) * meter;
+  if (mw > 1) { rrect(x0, 362, Math.max(mw, 26), 26, 13); ctx.fillStyle = col; ctx.fill(); }
+  txt('0', x0, 412, 18, 400, C.muted); txt('1 bit', x0 + 590, 412, 18, 400, C.muted, 'right');
+  if (showH) rich([['H(X) = ', null, 1], [Htext, colT, 1]], x0, 464, 34);
+}
+// formula box at the bottom
+function formulaBox(lines) {
+  rrect(60, 500, W - 120, 200, 14); ctx.fillStyle = C.card; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = C.line; ctx.stroke();
+  lines.forEach((l, i) => { if (l) rich(l, 88, 542 + i * 42, i === 3 ? 22 : 24); });
+}
+const GEN = [['H means entropy:  ', C.vioT, 1], ['H(X) = −Σ p(x) log₂ p(x)', null, 1], ['   (add over every outcome x: heads, tails)', C.muted]];
+
+// ===== STEPS =====
+function idea(r) {
+  txt('Before the toss: how unsure are you?', W / 2, 200, 42, 800, C.ink, 'center');
+  const rows = [['always', 'A coin that always lands heads'], ['ninety', 'A coin that lands heads 90% of the time'], ['fair', 'A fair coin: heads or tails, 50/50']];
+  rows.forEach(([k, s], i) => {
+    const a = 1.0 + i * 1.6; if (r < a) return;
+    const c = COINS[k], y = 262 + i * 84;
+    rrect(140, y, W - 280, 68, 12); ctx.fillStyle = C.card; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.line; ctx.stroke();
+    ctx.beginPath(); ctx.arc(176, y + 34, 12, 0, 7); ctx.fillStyle = c.col(); ctx.fill();
+    txt(s, 204, y + 43, 26, 400, C.ink);
+    txt(c.feel, W - 170, y + 43, 28, 800, c.colT(), 'right');
+  });
+  if (r >= 6.2) rich([['Entropy', C.vioT, 1], [', written ', null], ['H(X)', C.vioT, 1], [', turns this feeling into a number of bits.', null]], W / 2, 560, 28, 'center');
+  if (r >= 7.6) txt('Here X is the result of one coin toss: heads or tails.', W / 2, 610, 26, 400, C.ink2, 'center');
+}
+
+function caseStep(cur, r) {
+  const key = ORDER[cur - 1], c = COINS[key];
+  coinPanel(c.p, c.col(), c.colT(), c.face, c.name, c.Ht, r, grow(r, .3), grow(r, 3.2, 1.2), r >= 4.4);
+  curve(1);
+  ORDER.slice(0, cur - 1).forEach(k => dot(k));          // coins already met stay on the curve
+  dot(key, grow(r, 3.2, 1.2), true);
+  const pl = key === 'always' ? 'p(heads) = 1,  p(tails) = 0' : key === 'fair' ? 'p(heads) = p(tails) = ½' : 'p(heads) = 0.9,  p(tails) = 0.1';
+  formulaBox([GEN, r >= 1.6 ? [[pl, c.colT(), 1]] : null, r >= 2.6 ? c.sub() : null, r >= 5.4 ? [[c.say, C.ink2]] : null]);
+}
+
+function sweep(r) {
+  // p goes from 0 (all tails) to 1 (all heads) and back over the step
+  const u = clamp((r - 1) / 9.5);
+  const p = 0.5 - 0.5 * Math.cos(Math.PI * 2 * easeInOut(u));
+  const pp = Math.round(p * 100) / 100;
+  const col = C.vio, colT = C.vioT;
+  coinPanel(pp, col, colT, pp >= .5 ? 'heads' : 'tails', 'Your coin', `${Hb(pp).toFixed(2)} bits`, r);
+  curve(1);
+  ORDER.forEach(k => dot(k));
+  const x = cx_(pp), y = cy_(Hb(pp));
+  ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.fillStyle = C.vio; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = C.ink; ctx.stroke();
+  formulaBox([GEN, [['for a coin:  H(X) = −p log₂ p − (1 − p) log₂ (1 − p)', null, 1]],
+    [['p = ', null], [pp.toFixed(2), colT, 1], ['  →  H(X) = ', null], [`${Hb(pp).toFixed(2)} bits`, colT, 1]],
+    [['Every coin sits on this hill: 0 bits at both ends (certain), 1 bit at the top (50/50).', C.ink2]]]);
+}
+
+function takeaway() {
+  txt('Entropy measures uncertainty, in bits', 80, 180, 27, 800, C.ink);
+  [['always', 'certain'], ['ninety', 'a little unsure'], ['fair', 'completely unsure']].forEach(([k, f], i) => {
+    const c = COINS[k], y = 214 + i * 88;
+    rrect(80, y, 600, 64, 12); ctx.fillStyle = C.card; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.line; ctx.stroke();
+    ctx.beginPath(); ctx.arc(112, y + 32, 11, 0, 7); ctx.fillStyle = c.col(); ctx.fill();
+    txt(c.Ht, 136, y + 41, 28, 800, c.colT());
+    txt(`${c.name}: ${f}`, 290, y + 41, 24, 400, C.ink);
+  });
+  curve(1);
+  ORDER.forEach(k => dot(k));
+  formulaBox([[['More predictable → ', null], ['lower entropy', C.greenT, 1], ['.   Equally likely → ', null], ['highest entropy', C.blueT, 1], ['.', null]],
+    [['H(X) is zero when X always takes the same value,', null]],
+    [['and largest when every value is equally likely.', null]],
+    [['H means entropy:  H(X) = −Σ p(x) log₂ p(x)', C.vioT, 1]]]);
+}
+
+// ===== DRAW =====
+function draw(t) {
+  const s = t >= DURATION ? 0 : t;        // hard cut back to the Idea card, no fade
+  let cur = 0;
+  for (let i = 0; i < START.length; i++) if (s >= START[i]) cur = i;
+  const r = s - START[cur];
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  txt('Entropy of a coin: how uncertain is one toss?', W / 2, 54, 34, 800, C.ink, 'center');
+  stepBar(cur, 104);
+  if (cur === 0) idea(r);
+  else if (cur === 4) sweep(r);
+  else if (cur === 5) takeaway();
+  else caseStep(cur, r);
+}
+
+// ===== CLOCK =====
+window.seek = s => draw(clamp(s, 0, DURATION));
+window.DURATION = DURATION; window.W = W; window.H = H;
+window.ready = document.fonts.ready.then(() => { window.seek(0); return true; });
+if (!location.search.includes('render')) {
+  const t0 = performance.now();
+  (function loop() { window.seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
