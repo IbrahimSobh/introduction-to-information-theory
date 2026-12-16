@@ -2125,16 +2125,15 @@ decoded = [majority(received[i:i + 3])
   <p><b>That 1.74 is the cross-entropy.</b> If you had known the coin was fair, you would have paid 1 bit per toss (100 bits for 100 tosses). The extra 1.74 − 1 = <b>0.74 bits per toss</b> is the price of the wrong guess: that extra is the KL divergence.</p>
 
   <h3>Step by step: comparing two distributions</h3>
-  <p>Cross-entropy is often used to measure how <b>different</b> two distributions are: the more q disagrees with p, the larger H(p,q). Take a random variable X (lesson 5) with three possible events: drawing a <span style="color:var(--bad-text);font-weight:700">red</span>, <span style="color:var(--ok-text);font-weight:700">green</span> or <span style="color:var(--s1-text);font-weight:700">blue</span> ball. Two distributions describe it:</p>
+  <p>Cross-entropy is often used to measure how <b>different</b> two distributions are: the more q disagrees with p, the larger H(p,q). Take the two coins from the story above. A random variable X (lesson 5) is the result of one toss, with two possible events: heads or tails. Two distributions describe it:</p>
   <table class="cx" style="max-width:520px">
-    <thead><tr><th>Event</th><th>p</th><th>q</th></tr></thead>
+    <thead><tr><th>Event</th><th>p: the real coin, a <b style="color:var(--s1-text)">fair coin</b></th><th>q: your belief, a <b style="color:var(--hot-text)">90%-heads coin</b></th></tr></thead>
     <tbody>
-      <tr><td><b style="color:var(--bad-text)">● red</b></td><td>0.10</td><td>0.80</td></tr>
-      <tr><td><b style="color:var(--ok-text)">● green</b></td><td>0.40</td><td>0.15</td></tr>
-      <tr><td><b style="color:var(--s1-text)">● blue</b></td><td>0.50</td><td>0.05</td></tr>
+      <tr><td><b>heads</b></td><td>0.50</td><td>0.90</td></tr>
+      <tr><td><b>tails</b></td><td>0.50</td><td>0.10</td></tr>
     </tbody>
   </table>
-  <p>Both columns add up to 1 (0.10 + 0.40 + 0.50 = 1 and 0.80 + 0.15 + 0.05 = 1). The demo computes the formula one event at a time. Pick a direction: <b>H(p, q)</b> takes the weights (how often each event happens) from p and the surprises from q; <b>H(q, p)</b> swaps the roles. The coloured bar at the bottom adds each event's term, so you can see which event costs the most.</p>
+  <p>Both columns add up to 1 (0.50 + 0.50 = 1 and 0.90 + 0.10 = 1). In the demo, p's bars are blue and q's bars are orange, the colours of the two coins in lesson 4. The demo computes the formula one event at a time. Pick a direction: <b>H(p, q)</b> takes the weights (how often each event happens) from p and the surprises from q, as in the story; <b>H(q, p)</b> swaps the roles: a 90%-heads coin is tossed, but the code is built for a fair coin. The bar at the bottom adds each event's term, so you can see which event costs the most.</p>
 
   <style>
     #crossentropy .cs-w { background: color-mix(in srgb, var(--s4) 38%, transparent); border-radius: 4px; padding: 0 3px; }
@@ -2176,22 +2175,21 @@ decoded = [majority(received[i:i + 3])
   <div style="overflow-x:auto"><table class="cx">
     <thead><tr><th>Event</th><th>H(p, q) term: −p log₂(q)</th><th>H(q, p) term: −q log₂(p)</th></tr></thead>
     <tbody>
-      <tr><td><b style="color:var(--bad-text)">● red</b></td><td>−0.10 × log₂(0.80) = 0.10 × 0.32 ≈ 0.032</td><td><b>−0.80 × log₂(0.10) = 0.80 × 3.32 ≈ 2.658</b></td></tr>
-      <tr><td><b style="color:var(--ok-text)">● green</b></td><td>−0.40 × log₂(0.15) = 0.40 × 2.74 ≈ 1.095</td><td>−0.15 × log₂(0.40) = 0.15 × 1.32 ≈ 0.198</td></tr>
-      <tr><td><b style="color:var(--s1-text)">● blue</b></td><td><b>−0.50 × log₂(0.05) = 0.50 × 4.32 ≈ 2.161</b></td><td>−0.05 × log₂(0.50) = 0.05 × 1.00 = 0.050</td></tr>
-      <tr><td><b>Total</b></td><td class="big">3.288 bits</td><td class="big">2.906 bits</td></tr>
+      <tr><td><b>heads</b></td><td>−0.50 × log₂(0.90) = 0.50 × 0.152 ≈ 0.076</td><td><b>−0.90 × log₂(0.50) = 0.90 × 1 = 0.900</b></td></tr>
+      <tr><td><b>tails</b></td><td><b>−0.50 × log₂(0.10) = 0.50 × 3.32 ≈ 1.661</b></td><td>−0.10 × log₂(0.50) = 0.10 × 1 = 0.100</td></tr>
+      <tr><td><b>Total</b></td><td class="big">1.737 bits</td><td class="big">1.000 bits</td></tr>
     </tbody>
   </table></div>
   <p>The weight of each term comes from the <i>first</i> distribution and the surprise from the <i>second</i>, so swapping them changes which event dominates:</p>
   <ul>
-    <li><b>H(p, q):</b> the big cost is <b style="color:var(--s1-text)">blue</b>. Under p it happens half the time (0.50), but q gave it only 5%, so every blue ball costs 4.32 bits. 0.50 × 4.32 ≈ 2.16 bits, about two thirds of the total.</li>
-    <li><b>H(q, p):</b> the big cost is <b style="color:var(--bad-text)">red</b>. q expects red 80% of the time, but p gives it only 10%, so every red costs 3.32 bits. 0.80 × 3.32 ≈ 2.66 bits.</li>
+    <li><b>H(p, q):</b> the big cost is <b>tails</b>. Under p it happens half the time (0.50), but q gave it only 10%, so every tails costs 3.32 bits. 0.50 × 3.32 ≈ 1.66 bits, almost all of the total. This is the bill from the story: about 1.74 bits per toss.</li>
+    <li><b>H(q, p):</b> the big cost is <b>heads</b>, only because it happens 90% of the time. A code built for the fair coin spends exactly 1 bit on every toss, whatever lands, so the bill is 1 bit.</li>
   </ul>
-  <p>Different events dominate in each direction, with different weights and surprises, so the two totals differ: 3.288 ≠ 2.906. That is why cross-entropy is a measure of difference but <b>not a true distance</b>. A distance would be the same in both directions, and it would be 0 for two identical distributions. Cross-entropy is not 0 even then: H(p, p) is the entropy of p, about 1.36 bits here. KL divergence, next, removes that part.</p>
+  <p>Different events dominate in each direction, with different weights and surprises, so the two totals differ: 1.737 ≠ 1. That is why cross-entropy is a measure of difference but <b>not a true distance</b>. A distance would be the same in both directions, and it would be 0 for two identical distributions. Cross-entropy is not 0 even then: H(p, p) is the entropy of p, 1 bit for the fair coin. KL divergence, next, removes that part.</p>
 
 
   <h3>Step by step: KL divergence</h3>
-  <p>KL divergence keeps only the <i>extra</i> cost of the wrong belief. Using the same red / green / blue balls, it can be computed directly, one event at a time:</p>
+  <p>KL divergence keeps only the <i>extra</i> cost of the wrong belief. Using the same two coins, it can be computed directly, one event at a time:</p>
   <div class="formula">KL(p‖q) = Σ p(x) log₂( p(x) / q(x) )<small>the same as H(p, q) − H(p), term by term: −log₂(q) − (−log₂(p)) = log₂(p/q)</small></div>
   <p>Each term is the weight p(x) times <b>log₂(p/q)</b>: how many extra bits event x costs because q was used instead of p. A term is <b>negative</b> when q gives the event <i>more</i> probability than p does (that event is cheaper than it should be). The demo draws the running total as a <b>waterfall</b>: each event's term moves the total right (extra cost) or left (a saving). The savings never win: the total is always 0 or more, and it is 0 only when q = p.</p>
 
@@ -2233,18 +2231,17 @@ decoded = [majority(received[i:i + 3])
   <div style="overflow-x:auto"><table class="cx">
     <thead><tr><th>Event</th><th>KL(p‖q) term: p × log₂(p/q)</th><th>KL(q‖p) term: q × log₂(q/p)</th></tr></thead>
     <tbody>
-      <tr><td><b style="color:var(--bad-text)">● red</b></td><td>0.10 × log₂(0.10/0.80) = 0.10 × (−3) = −0.300</td><td><b>0.80 × log₂(0.80/0.10) = 0.80 × 3 = 2.400</b></td></tr>
-      <tr><td><b style="color:var(--ok-text)">● green</b></td><td>0.40 × log₂(0.40/0.15) ≈ 0.40 × 1.42 ≈ 0.566</td><td>0.15 × log₂(0.15/0.40) ≈ 0.15 × (−1.42) ≈ −0.212</td></tr>
-      <tr><td><b style="color:var(--s1-text)">● blue</b></td><td><b>0.50 × log₂(0.50/0.05) ≈ 0.50 × 3.32 ≈ 1.661</b></td><td>0.05 × log₂(0.05/0.50) ≈ 0.05 × (−3.32) ≈ −0.166</td></tr>
-      <tr><td><b>Total</b></td><td class="big">≈ 1.927 bits</td><td class="big">≈ 2.022 bits</td></tr>
+      <tr><td><b>heads</b></td><td>0.50 × log₂(0.50/0.90) ≈ 0.50 × (−0.85) ≈ −0.424</td><td><b>0.90 × log₂(0.90/0.50) ≈ 0.90 × 0.85 ≈ 0.763</b></td></tr>
+      <tr><td><b>tails</b></td><td><b>0.50 × log₂(0.50/0.10) ≈ 0.50 × 2.32 ≈ 1.161</b></td><td>0.10 × log₂(0.10/0.50) ≈ 0.10 × (−2.32) ≈ −0.232</td></tr>
+      <tr><td><b>Total</b></td><td class="big">≈ 0.737 bits</td><td class="big">≈ 0.531 bits</td></tr>
     </tbody>
   </table></div>
-  <p>Check with the earlier numbers: KL(p‖q) = H(p, q) − H(p) ≈ 3.288 − 1.361 = 1.927, and KL(q‖p) = H(q, p) − H(q) ≈ 2.906 − 0.884 = 2.022. (H(p) and H(q) are the entropies of p and q, lesson 4.)</p>
+  <p>Check with the earlier numbers: KL(p‖q) = H(p, q) − H(p) ≈ 1.737 − 1 = 0.737, and KL(q‖p) = H(q, p) − H(q) ≈ 1 − 0.469 = 0.531. (H(p) and H(q) are the entropies of the two coins, lesson 4: 1 bit for the fair coin and 0.47 bits for the 90%-heads coin.) The first one is the 0.74 wasted bits per toss from the story.</p>
   <ul>
-    <li><b>KL(p‖q)</b> is mostly <b style="color:var(--s1-text)">blue</b>: under p blue is common, but q made it 10 times rarer (0.50 ÷ 0.05 = 10), so each blue costs log₂(10) ≈ 3.32 extra bits. Red gives a small saving (−0.300), because q over-prepared for red.</li>
-    <li><b>KL(q‖p)</b> is mostly <b style="color:var(--bad-text)">red</b>: under q red is common, but p made it 8 times rarer (0.80 ÷ 0.10 = 8), costing log₂(8) = 3 extra bits each time.</li>
+    <li><b>KL(p‖q)</b> is mostly <b>tails</b>: under p tails is common, but q made it 5 times rarer (0.50 ÷ 0.10 = 5), so each tails costs log₂(5) ≈ 2.32 extra bits. Heads gives a saving (−0.424), because q made heads cheaper than it should be.</li>
+    <li><b>KL(q‖p)</b> is mostly <b>heads</b>: under q heads is common (0.90), but the fair code gives it only 0.50, so each heads costs log₂(1.8) ≈ 0.85 extra bits. Tails gives a small saving (−0.232).</li>
   </ul>
-  <p>The weights come from the first distribution, so each direction cares most about the events <i>it</i> thinks are common. That is why the two totals differ, and why KL, like cross-entropy, is <b>not a true distance</b>. It does have one distance-like property cross-entropy lacks: KL(p‖p) = 0.</p>
+  <p>The weights come from the first distribution, so each direction cares most about the events <i>it</i> thinks are common. That is why the two totals differ, and why KL, like cross-entropy, is <b>not a true distance</b>. It does have one distance-like property cross-entropy lacks: KL(p‖p) = 0. In words: believing a fair coin is 90% heads wastes more (0.737 bits per toss) than believing a 90%-heads coin is fair (0.531 bits). Being too sure costs more.</p>
 
   <h3>Your belief vs the real weather</h3>
   <p>The second demo uses the weather again. The true weather p is fixed: sunny 1/2, cloudy 1/4, rainy 1/8, snowy 1/8, the "Mixed" weather from lesson 4 (H = 1.75 bits). Drag the sliders to set your belief q. The stacked bar shows your cross-entropy split into two parts: the unavoidable entropy of the weather, and the extra KL cost of your wrong belief.</p>
@@ -2384,40 +2381,40 @@ KL = CE - H               # 0.25 (extra)`, "cross_entropy.py");
     { q: "When is the KL divergence KL(p‖q) equal to 0?", options: ["When q is the same as p", "When p is uniform", "When q is uniform", "Never"], answer: 0,
       why: "KL is the extra cost of a wrong belief; with the correct belief there is no extra cost." },
     { q: "Is KL(p‖q) always equal to KL(q‖p)?", options: ["Yes, always", "No, the two directions usually differ", "Only for coins", "Only when both are 0.5"], answer: 1,
-      why: "KL is not symmetric: for the red/green/blue example the two directions give 1.927 and 2.022 bits." },
+      why: "KL is not symmetric: for the two coins (a fair coin and a 90%-heads coin) the two directions give 0.737 and 0.531 bits." },
   ]);
 })();
 </script>
 <script>
 (() => {
-  // Step-by-step cross-entropy on three events, in both directions.
+  // Step-by-step cross-entropy on two events (heads, tails), in both directions.
   const root = document.querySelector("#crossentropy .w-cestep");
   const $ = s => root.querySelector(s);
   const $$ = s => [...root.querySelectorAll(s)];
   const cp = DS.code($(".code"), `import math
 
-P = [0.10, 0.40, 0.50]   # red, green, blue
-Q = [0.80, 0.15, 0.05]
+P = [0.50, 0.50]   # heads, tails: the real fair coin
+Q = [0.90, 0.10]   # your belief: a 90%-heads coin
 
 def cross_entropy(A, B):
     # weights from A, surprises from B
     return -sum(a * math.log2(b)
                for a, b in zip(A, B))
 
-print(cross_entropy(P, Q))   # 3.288 bits
-print(cross_entropy(Q, P))   # 2.906 bits`, "cross_entropy_steps.py");
+print(cross_entropy(P, Q))   # 1.737 bits
+print(cross_entropy(Q, P))   # 1.000 bits`, "cross_entropy_steps.py");
   const say = h => ($(".status").innerHTML = h);
   const logEl = $(".log");
-  const EV = ["red", "green", "blue"], COL = ["var(--bad)", "var(--ok)", "var(--s1)"];
-  const P = [0.10, 0.40, 0.50], Q = [0.80, 0.15, 0.05];
+  const EV = ["heads", "tails"], COL = ["var(--muted)", "var(--text-2)"], ROW = ["var(--s1)", "var(--s2)"];
+  const P = [0.50, 0.50], Q = [0.90, 0.10];
   const DIR = { pq: { A: P, B: Q, a: "p", b: "q", name: "H(p, q)" }, qp: { A: Q, B: P, a: "q", b: "p", name: "H(q, p)" } };
-  const MAX = 3.6;
+  const MAX = 2;
   let dir = "pq", k = 0;
 
   /* two stacked bar charts: P on top, Q below, same event columns */
-  const W = 480, PH = 126, pl = 64, top = 8, gap = 18, gw = (W - pl - 10) / 3, bw = 70;
+  const W = 480, PH = 126, pl = 64, top = 8, gap = 18, gw = (W - pl - 10) / 2, bw = 70;
   const Hh = top + PH * 2 + gap + 26;
-  const svg = DS.svg("svg", { viewBox: `0 0 ${W} ${Hh}`, class: "plot", role: "img", "aria-label": "p above q for red, green and blue" });
+  const svg = DS.svg("svg", { viewBox: `0 0 ${W} ${Hh}`, class: "plot", role: "img", "aria-label": "p above q for heads and tails" });
   const hi = DS.svg("rect", { y: top - 4, height: PH * 2 + gap + 8, width: gw - 14, rx: 8, style: "fill:none;stroke:var(--hot);stroke-width:2.5;opacity:0;transition:all .3s" });
   const barTop = [[], []];
   [["p", P, 0], ["q", Q, 1]].forEach(([name, D, r]) => {
@@ -2429,11 +2426,11 @@ print(cross_entropy(Q, P))   # 2.906 bits`, "cross_entropy_steps.py");
     EV.forEach((e, i) => {
       const cx = pl + gw * i + gw / 2 - 4;
       barTop[r][i] = Y(D[i]);
-      svg.append(DS.svg("rect", { x: cx - bw / 2, y: Y(D[i]), width: bw, height: Y(0) - Y(D[i]), rx: 4, style: `fill:${COL[i]};opacity:.85` }),
+      svg.append(DS.svg("rect", { x: cx - bw / 2, y: Y(D[i]), width: bw, height: Y(0) - Y(D[i]), rx: 4, style: `fill:${ROW[r]};opacity:.85` }),
         DS.svg("text", { class: "lbl m", x: cx, y: Y(D[i]) - 5, "text-anchor": "middle", style: "font-size:12px;font-weight:700;fill:var(--text)" }, D[i].toFixed(2)));
     });
   });
-  EV.forEach((e, i) => svg.append(DS.svg("text", { class: "lbl", x: pl + gw * i + gw / 2 - 4, y: Hh - 6, "text-anchor": "middle", style: `font-weight:700;fill:${COL[i]}` }, "● " + e)));
+  EV.forEach((e, i) => svg.append(DS.svg("text", { class: "lbl", x: pl + gw * i + gw / 2 - 4, y: Hh - 6, "text-anchor": "middle", style: "font-weight:700;fill:var(--text)" }, e)));
   svg.append(hi);
   // "weight" / "surprise" tags on the outlined column (which panel gets which depends on the direction)
   const tag = (txt, fill) => {
@@ -2457,7 +2454,7 @@ print(cross_entropy(Q, P))   # 2.906 bits`, "cross_entropy_steps.py");
     ? `<span class="nw">H(p, q) =</span> <span class="nw">−Σ <span class="cs-w">p(x)</span></span> <span class="nw">log₂(<span class="cs-s">q(x)</span>)</span>`
     : `<span class="nw">H(q, p) =</span> <span class="nw">−Σ <span class="cs-w">q(x)</span></span> <span class="nw">log₂(<span class="cs-s">p(x)</span>)</span>`;
   const fterm = (d, i) => { const D = DIR[d], a = D.A[i], b = D.B[i];
-    return `<b style="color:${COL[i]}">${EV[i]}</b>: −<span class="cs-w">${a.toFixed(2)}</span> × log₂(<span class="cs-s">${b.toFixed(2)}</span>) = ${a.toFixed(2)} × ${IT.f(Math.log2(1 / b))} = <b>${IT.f(term(d, i), 3)}</b>`; };
+    return `<b>${EV[i]}</b>: −<span class="cs-w">${a.toFixed(2)}</span> × log₂(<span class="cs-s">${b.toFixed(2)}</span>) = ${a.toFixed(2)} × ${IT.f(Math.log2(1 / b))} = <b>${IT.f(term(d, i), 3)}</b>`; };
   const fsum = (d, n) => { const parts = EV.slice(0, n).map((_, i) => IT.f(term(d, i), 3));
     return n ? `sum: ${parts.join(" + ")} = <b>${IT.f(EV.slice(0, n).reduce((x, _, i) => x + term(d, i), 0), 3)}</b> bits` : "sum: 0"; };
   const formula = (lines) => ($(".cs-formula").innerHTML = lines.map((l, j) => j === 0 ? l : `<span class="f2">${l}</span>`).join(""));
@@ -2495,22 +2492,22 @@ print(cross_entropy(Q, P))   # 2.906 bits`, "cross_entropy_steps.py");
   }
   async function step() {
     const D = DIR[dir];
-    if (k >= 3) {
+    if (k >= 2) {
       cp.hl(dir === "pq" ? 11 : 12); mark(null);
-      say(`Done: ${D.name} = <b>${IT.f(fill(dir, 3), 3)} bits</b>. Press <b>Show both</b> to compare the two directions.`);
+      say(`Done: ${D.name} = <b>${IT.f(fill(dir, 2), 3)} bits</b>. Press <b>Show both</b> to compare the two directions.`);
       return false;
     }
     const i = k, a = D.A[i], b = D.B[i], sur = Math.log2(1 / b), t = a * sur;
     mark(i); cp.hl(7, 8, 9);
     formula([fx(dir), fterm(dir, i), fsum(dir, k)]);
-    say(`<b style="color:${COL[i]}">${EV[i]}</b>: weight ${D.a} = ${a.toFixed(2)}, surprise −log₂(${b.toFixed(2)}) = ${IT.f(sur)} bits.`);
+    say(`<b>${EV[i]}</b>: weight ${D.a} = ${a.toFixed(2)}, surprise −log₂(${b.toFixed(2)}) = ${IT.f(sur)} bits.`);
     await DS.wait(0.8);
-    $(".cs-table").append(DS.el("tr", {}, DS.el("td", { style: { color: COL[i], fontWeight: "700" } }, "● " + EV[i]), DS.el("td", {}, a.toFixed(2)),
+    $(".cs-table").append(DS.el("tr", {}, DS.el("td", { style: { fontWeight: "700" } }, EV[i]), DS.el("td", {}, a.toFixed(2)),
       DS.el("td", {}, IT.f(sur)), DS.el("td", {}, IT.f(t, 3))));
     k++;
     const s = fill(dir, k);
     formula([fx(dir), fterm(dir, i), fsum(dir, k)]);
-    say(`<b style="color:${COL[i]}">${EV[i]}</b>: ${a.toFixed(2)} × ${IT.f(sur)} ≈ <b>${IT.f(t, 3)}</b> bits. Running total: ${IT.f(s, 3)} bits.`);
+    say(`<b>${EV[i]}</b>: ${a.toFixed(2)} × ${IT.f(sur)} ≈ <b>${IT.f(t, 3)}</b> bits. Running total: ${IT.f(s, 3)} bits.`);
     DS.log(logEl, `${D.name} + ${EV[i]} ${IT.f(t, 3)} → ${IT.f(s, 3)}`, "info");
     return true;
   }
@@ -2521,15 +2518,15 @@ print(cross_entropy(Q, P))   # 2.906 bits`, "cross_entropy_steps.py");
     if (root.dataset.busy) return;
     mark(null); cp.hl(11, 12);
     rows.pq.row.style.display = "grid"; rows.qp.row.style.display = "grid";
-    const a = fill("pq", 3), b = fill("qp", 3);
+    const a = fill("pq", 2), b = fill("qp", 2);
     $(".cs-formula").innerHTML = `${fx("pq")} = <b>${IT.f(a, 3)}</b> bits<span style="display:block;margin-top:6px">${fx("qp")} = <b>${IT.f(b, 3)}</b> bits</span><span class="f2">same events, same numbers: only the roles (yellow weight, purple surprise) swap</span>`;
     const t = $(".cs-table"); t.innerHTML = "";
     t.append(DS.el("tr", {}, DS.el("th", {}, "Event"), DS.el("th", {}, "H(p, q) term"), DS.el("th", {}, "H(q, p) term")));
-    EV.forEach((e, i) => t.append(DS.el("tr", {}, DS.el("td", { style: { color: COL[i], fontWeight: "700" } }, "● " + e),
-      DS.el("td", { style: { fontWeight: i === 2 ? "700" : "400" } }, `${P[i].toFixed(2)} × ${IT.f(Math.log2(1 / Q[i]))} = ${IT.f(term("pq", i), 3)}`),
+    EV.forEach((e, i) => t.append(DS.el("tr", {}, DS.el("td", { style: { fontWeight: "700" } }, e),
+      DS.el("td", { style: { fontWeight: i === 1 ? "700" : "400" } }, `${P[i].toFixed(2)} × ${IT.f(Math.log2(1 / Q[i]))} = ${IT.f(term("pq", i), 3)}`),
       DS.el("td", { style: { fontWeight: i === 0 ? "700" : "400" } }, `${Q[i].toFixed(2)} × ${IT.f(Math.log2(1 / P[i]))} = ${IT.f(term("qp", i), 3)}`))));
     t.append(DS.el("tr", { class: "sum" }, DS.el("td", {}, "Total"), DS.el("td", {}, IT.f(a, 3)), DS.el("td", {}, IT.f(b, 3))));
-    say(`H(p, q) = <b>${IT.f(a, 3)}</b> bits, mostly <b style="color:var(--s1-text)">blue</b> (p says 50%, q only 5%). H(q, p) = <b>${IT.f(b, 3)}</b> bits, mostly <b style="color:var(--bad-text)">red</b> (q says 80%, p only 10%). Different events dominate, so the totals differ.`);
+    say(`H(p, q) = <b>${IT.f(a, 3)}</b> bits, mostly <b>tails</b> (p says 50%, q only 10%, so each tails costs 3.32 bits). H(q, p) = <b>${IT.f(b, 3)}</b> bit: the fair code spends 1 bit on every toss. Different events dominate, so the totals differ.`);
     DS.log(logEl, `H(p,q) ${IT.f(a, 3)} ≠ H(q,p) ${IT.f(b, 3)}`, "ok");
   };
   $(".cs-reset").onclick = () => { if (!root.dataset.busy) reset(); };
@@ -2538,37 +2535,37 @@ print(cross_entropy(Q, P))   # 2.906 bits`, "cross_entropy_steps.py");
 </script>
 <script>
 (() => {
-  // Step-by-step KL divergence on three events, in both directions, with a waterfall of signed terms.
+  // Step-by-step KL divergence on two events (heads, tails), in both directions, with a waterfall of signed terms.
   const root = document.querySelector("#crossentropy .w-klstep");
   const $ = s => root.querySelector(s);
   const $$ = s => [...root.querySelectorAll(s)];
   const cp = DS.code($(".code"), `import math
 
-P = [0.10, 0.40, 0.50]   # red, green, blue
-Q = [0.80, 0.15, 0.05]
+P = [0.50, 0.50]   # heads, tails: the real fair coin
+Q = [0.90, 0.10]   # your belief: a 90%-heads coin
 
 def kl(A, B):
     # extra bits: weight × log2(a / b)
     return sum(a * math.log2(a / b)
                for a, b in zip(A, B))
 
-print(kl(P, Q))   # 1.927 bits
-print(kl(Q, P))   # 2.022 bits`, "kl_divergence.py");
+print(kl(P, Q))   # 0.737 bits
+print(kl(Q, P))   # 0.531 bits`, "kl_divergence.py");
   const say = h => ($(".status").innerHTML = h);
   const logEl = $(".log");
-  const EV = ["red", "green", "blue"], COL = ["var(--bad)", "var(--ok)", "var(--s1)"];
-  const P = [0.10, 0.40, 0.50], Q = [0.80, 0.15, 0.05];
-  const DIR = { pq: { A: P, B: Q, a: "p", b: "q", name: "KL(p‖q)", H: "H(p, q) − H(p) ≈ 3.288 − 1.361" },
-                qp: { A: Q, B: P, a: "q", b: "p", name: "KL(q‖p)", H: "H(q, p) − H(q) ≈ 2.906 − 0.884" } };
+  const EV = ["heads", "tails"], COL = ["var(--muted)", "var(--text-2)"], ROW = ["var(--s1)", "var(--s2)"];
+  const P = [0.50, 0.50], Q = [0.90, 0.10];
+  const DIR = { pq: { A: P, B: Q, a: "p", b: "q", name: "KL(p‖q)", H: "H(p, q) − H(p) ≈ 1.737 − 1" },
+                qp: { A: Q, B: P, a: "q", b: "p", name: "KL(q‖p)", H: "H(q, p) − H(q) ≈ 1 − 0.469" } };
   let dir = "pq", k = 0;
   const term = (d, i) => DIR[d].A[i] * Math.log2(DIR[d].A[i] / DIR[d].B[i]);
   const sumTo = (d, n) => EV.slice(0, n).reduce((s, _, i) => s + term(d, i), 0);
   const sg = v => (v < 0 ? "−" : "") + IT.f(Math.abs(v), 3);
 
   /* P above Q, same event columns */
-  const W = 480, PH = 126, pl = 64, top = 8, gap = 18, gw = (W - pl - 10) / 3, bw = 70;
+  const W = 480, PH = 126, pl = 64, top = 8, gap = 18, gw = (W - pl - 10) / 2, bw = 70;
   const Hh = top + PH * 2 + gap + 26;
-  const svg = DS.svg("svg", { viewBox: `0 0 ${W} ${Hh}`, class: "plot", role: "img", "aria-label": "p above q for red, green and blue" });
+  const svg = DS.svg("svg", { viewBox: `0 0 ${W} ${Hh}`, class: "plot", role: "img", "aria-label": "p above q for heads and tails" });
   const hi = DS.svg("rect", { y: top - 4, height: PH * 2 + gap + 8, width: gw - 14, rx: 8, style: "fill:none;stroke:var(--hot);stroke-width:2.5;opacity:0;transition:all .3s" });
   [["p", P, 0], ["q", Q, 1]].forEach(([name, D, r]) => {
     const y0 = top + r * (PH + gap), Y = v => y0 + PH - 16 - v * (PH - 52);
@@ -2578,11 +2575,11 @@ print(kl(Q, P))   # 2.022 bits`, "kl_divergence.py");
     svg.append(DS.svg("line", { class: "axis", x1: pl, x2: W - 14, y1: Y(0), y2: Y(0) }));
     EV.forEach((e, i) => {
       const cx = pl + gw * i + gw / 2 - 4;
-      svg.append(DS.svg("rect", { x: cx - bw / 2, y: Y(D[i]), width: bw, height: Y(0) - Y(D[i]), rx: 4, style: `fill:${COL[i]};opacity:.85` }),
+      svg.append(DS.svg("rect", { x: cx - bw / 2, y: Y(D[i]), width: bw, height: Y(0) - Y(D[i]), rx: 4, style: `fill:${ROW[r]};opacity:.85` }),
         DS.svg("text", { class: "lbl m", x: cx, y: Y(D[i]) - 5, "text-anchor": "middle", style: "font-size:12px;font-weight:700;fill:var(--text)" }, D[i].toFixed(2)));
     });
   });
-  EV.forEach((e, i) => svg.append(DS.svg("text", { class: "lbl", x: pl + gw * i + gw / 2 - 4, y: Hh - 6, "text-anchor": "middle", style: `font-weight:700;fill:${COL[i]}` }, "● " + e)));
+  EV.forEach((e, i) => svg.append(DS.svg("text", { class: "lbl", x: pl + gw * i + gw / 2 - 4, y: Hh - 6, "text-anchor": "middle", style: "font-weight:700;fill:var(--text)" }, e)));
   svg.append(hi);
   const tag = (txt, fill) => {
     const g = DS.svg("g", { style: "opacity:0;transition:opacity .3s" });
@@ -2604,23 +2601,23 @@ print(kl(Q, P))   # 2.022 bits`, "kl_divergence.py");
   const fx = d => { const a = DIR[d].a, b = DIR[d].b;
     return `<span class="nw">${DIR[d].name} =</span> <span class="nw">Σ <span class="cs-w">${a}(x)</span> ×</span> <span class="nw">log₂( <span class="cs-s">${a}(x) / ${b}(x)</span> )</span>`; };
   const fterm = (d, i) => { const D = DIR[d], a = D.A[i], b = D.B[i], l = Math.log2(a / b);
-    return `<b style="color:${COL[i]}">${EV[i]}</b>: <span class="cs-w">${a.toFixed(2)}</span> × log₂(<span class="cs-s">${a.toFixed(2)} / ${b.toFixed(2)}</span>) = ${a.toFixed(2)} × ${l < 0 ? "(" + sg(l).slice(0, -1) + ")" : IT.f(l)} = <b>${sg(term(d, i))}</b>`; };
+    return `<b>${EV[i]}</b>: <span class="cs-w">${a.toFixed(2)}</span> × log₂(<span class="cs-s">${a.toFixed(2)} / ${b.toFixed(2)}</span>) = ${a.toFixed(2)} × ${l < 0 ? "(" + sg(l).slice(0, -1) + ")" : IT.f(l)} = <b>${sg(term(d, i))}</b>`; };
   const fsum = (d, n) => n ? `sum: ${EV.slice(0, n).map((_, i) => sg(term(d, i))).join(" + ").replace(/\+ −/g, "− ")} = <b>${sg(sumTo(d, n))}</b> bits` : "sum: 0";
   const formula = lines => ($(".kl-formula").innerHTML = lines.map((l, j) => (j === 0 ? l : `<span class="f2">${l}</span>`)).join(""));
 
   /* waterfall: one row per event, bar from the previous total to the new total */
-  const X0 = -0.6, X1 = 2.7, FW = 480, fl = 74, fr = 70;
+  const X0 = -0.6, X1 = 1.3, FW = 480, fl = 74, fr = 70;
   const FX = v => fl + (v - X0) / (X1 - X0) * (FW - fl - fr);
   function fall(d, n) {
-    const rowH = 24, Hf = 22 + rowH * 4 + 8;
+    const rowH = 24, Hf = 22 + rowH * 3 + 8;
     const s = DS.svg("svg", { viewBox: `0 0 ${FW} ${Hf}`, class: "plot", role: "img", "aria-label": `Waterfall of ${DIR[d].name}` });
     s.append(DS.svg("text", { class: "lbl", x: 0, y: 14, style: "font-weight:700;fill:var(--text);font-family:var(--mono)" }, DIR[d].name));
-    [0, 1, 2].forEach(t => s.append(DS.svg("text", { class: "lbl m", x: FX(t), y: 14, "text-anchor": "middle", style: "font-size:10px" }, String(t))));
+    [0, 0.5, 1].forEach(t => s.append(DS.svg("text", { class: "lbl m", x: FX(t), y: 14, "text-anchor": "middle", style: "font-size:10px" }, String(t))));
     s.append(DS.svg("line", { x1: FX(0), x2: FX(0), y1: 18, y2: Hf - 4, style: "stroke:var(--muted);stroke-dasharray:4 4;stroke-width:1.5" }));
     let prev = 0;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const y = 22 + i * rowH;
-      s.append(DS.svg("text", { class: "lbl", x: 0, y: y + 15, style: `font-weight:700;fill:${COL[i]}` }, "● " + EV[i]));
+      s.append(DS.svg("text", { class: "lbl", x: 0, y: y + 15, style: "font-weight:700;fill:var(--text)" }, EV[i]));
       if (i < n) {
         const t = term(d, i), cur = prev + t, x = FX(Math.min(prev, cur)), w = Math.abs(FX(cur) - FX(prev));
         s.append(DS.svg("rect", { x, y: y + 3, width: Math.max(2, w), height: rowH - 8, rx: 3, style: `fill:${COL[i]};opacity:${t < 0 ? 0.45 : 0.9}` }));
@@ -2629,8 +2626,8 @@ print(kl(Q, P))   # 2.022 bits`, "kl_divergence.py");
         prev = cur;
       }
     }
-    if (n >= 3) {
-      const y = 22 + 3 * rowH;
+    if (n >= 2) {
+      const y = 22 + 2 * rowH;
       s.append(DS.svg("text", { class: "lbl", x: 0, y: y + 15, style: "font-weight:700;fill:var(--text)" }, "total"));
       s.append(DS.svg("rect", { x: FX(0), y: y + 3, width: FX(prev) - FX(0), height: rowH - 8, rx: 3, style: "fill:var(--hot)" }));
       s.append(DS.svg("text", { class: "lbl m", x: FW - 2, y: y + 15, "text-anchor": "end", style: "font-size:12px;font-weight:700;fill:var(--text)" }, IT.f(prev, 3) + " bits"));
@@ -2651,24 +2648,24 @@ print(kl(Q, P))   # 2.022 bits`, "kl_divergence.py");
   }
   async function step() {
     const D = DIR[dir];
-    if (k >= 3) {
+    if (k >= 2) {
       cp.hl(dir === "pq" ? 11 : 12); mark(null);
-      formula([fx(dir), fsum(dir, 3), `check: ${D.H} = ${IT.f(sumTo(dir, 3), 3)} ✓`]);
-      say(`Done: ${D.name} = <b>${IT.f(sumTo(dir, 3), 3)} bits</b>, the same as ${D.H}. Press <b>Show both</b> to compare the two directions.`);
+      formula([fx(dir), fsum(dir, 2), `check: ${D.H} = ${IT.f(sumTo(dir, 2), 3)} ✓`]);
+      say(`Done: ${D.name} = <b>${IT.f(sumTo(dir, 2), 3)} bits</b>, the same as ${D.H}. Press <b>Show both</b> to compare the two directions.`);
       return false;
     }
     const i = k, t = term(dir, i);
     mark(i); cp.hl(7, 8, 9);
     formula([fx(dir), fterm(dir, i), fsum(dir, k)]);
-    say(`<b style="color:${COL[i]}">${EV[i]}</b>: ratio ${D.A[i].toFixed(2)} / ${D.B[i].toFixed(2)} = ${IT.f(D.A[i] / D.B[i])}. ${t < 0 ? "Below 1, so log₂ is negative: a small saving." : "Above 1, so this event costs extra bits."}`);
+    say(`<b>${EV[i]}</b>: ratio ${D.A[i].toFixed(2)} / ${D.B[i].toFixed(2)} = ${IT.f(D.A[i] / D.B[i])}. ${t < 0 ? "Below 1, so log₂ is negative: a small saving." : "Above 1, so this event costs extra bits."}`);
     await DS.wait(0.8);
     const r = D.A[i] / D.B[i];
-    $(".kl-table").append(DS.el("tr", {}, DS.el("td", { style: { color: COL[i], fontWeight: "700" } }, "● " + EV[i]), DS.el("td", {}, D.A[i].toFixed(2)),
+    $(".kl-table").append(DS.el("tr", {}, DS.el("td", { style: { fontWeight: "700" } }, EV[i]), DS.el("td", {}, D.A[i].toFixed(2)),
       DS.el("td", {}, IT.f(r)), DS.el("td", {}, sg(Math.log2(r)).replace(/(\.\d\d)\d$/, "$1")), DS.el("td", {}, sg(t))));
     k++;
     showFalls([dir], k);
     formula([fx(dir), fterm(dir, i), fsum(dir, k)]);
-    say(`<b style="color:${COL[i]}">${EV[i]}</b>: term ${sg(t)} bits; running total ${sg(sumTo(dir, k))} bits.`);
+    say(`<b>${EV[i]}</b>: term ${sg(t)} bits; running total ${sg(sumTo(dir, k))} bits.`);
     DS.log(logEl, `${D.name} ${t < 0 ? "−" : "+"} ${EV[i]} ${IT.f(Math.abs(t), 3)} → ${sg(sumTo(dir, k))}`, t < 0 ? "" : "info");
     return true;
   }
@@ -2677,15 +2674,15 @@ print(kl(Q, P))   # 2.022 bits`, "kl_divergence.py");
   $(".kl-run").onclick = () => DS.run(root, async () => { reset(); await DS.wait(0.4); while (await step()) await DS.wait(0.4); await DS.sleep(450); });
   $(".kl-both").onclick = () => {
     if (root.dataset.busy) return;
-    mark(null); cp.hl(11, 12); showFalls(["pq", "qp"], 3);
-    const a = sumTo("pq", 3), b = sumTo("qp", 3);
+    mark(null); cp.hl(11, 12); showFalls(["pq", "qp"], 2);
+    const a = sumTo("pq", 2), b = sumTo("qp", 2);
     const t = $(".kl-table"); t.innerHTML = "";
     t.append(DS.el("tr", {}, DS.el("th", {}, "Event"), DS.el("th", {}, "KL(p‖q) term"), DS.el("th", {}, "KL(q‖p) term")));
-    EV.forEach((e, i) => t.append(DS.el("tr", {}, DS.el("td", { style: { color: COL[i], fontWeight: "700" } }, "● " + e),
-      DS.el("td", { style: { fontWeight: i === 2 ? "700" : "400" } }, sg(term("pq", i))), DS.el("td", { style: { fontWeight: i === 0 ? "700" : "400" } }, sg(term("qp", i))))));
+    EV.forEach((e, i) => t.append(DS.el("tr", {}, DS.el("td", { style: { fontWeight: "700" } }, e),
+      DS.el("td", { style: { fontWeight: i === 1 ? "700" : "400" } }, sg(term("pq", i))), DS.el("td", { style: { fontWeight: i === 0 ? "700" : "400" } }, sg(term("qp", i))))));
     t.append(DS.el("tr", { class: "sum" }, DS.el("td", {}, "Total"), DS.el("td", {}, IT.f(a, 3)), DS.el("td", {}, IT.f(b, 3))));
     $(".kl-formula").innerHTML = `${fx("pq")} = <b>${IT.f(a, 3)}</b> bits<span style="display:block;margin-top:6px">${fx("qp")} = <b>${IT.f(b, 3)}</b> bits</span><span class="f2">each direction weights the events it thinks are common</span>`;
-    say(`KL(p‖q) = <b>${IT.f(a, 3)}</b> bits, driven by <b style="color:var(--s1-text)">blue</b> (p says 50%, q only 5%). KL(q‖p) = <b>${IT.f(b, 3)}</b> bits, driven by <b style="color:var(--bad-text)">red</b> (q says 80%, p only 10%). Negative terms (faded) are savings, but both totals stay above 0.`);
+    say(`KL(p‖q) = <b>${IT.f(a, 3)}</b> bits, driven by <b>tails</b> (p says 50%, q only 10%). KL(q‖p) = <b>${IT.f(b, 3)}</b> bits, driven by <b>heads</b> (q says 90%, p only 50%). Negative terms (faded) are savings, but both totals stay above 0.`);
     DS.log(logEl, `KL(p‖q) ${IT.f(a, 3)} ≠ KL(q‖p) ${IT.f(b, 3)}`, "ok");
   };
   $(".kl-reset").onclick = () => { if (!root.dataset.busy) reset(); };
