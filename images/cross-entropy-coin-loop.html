@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Cross-entropy: the cost of a wrong guess</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  #stage { position: relative; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<script>
+// Source scene for images/cross-entropy-coin-loop.gif (lesson 8: the two-coin story of cross-entropy).
+// Render: python render_gif.py cross-entropy-coin-loop.html out.gif --theme warm --fps 12 --width 1080
+// Same style as coin-entropy-loop.html: slow pace, no fade-ins, one colour per coin
+// (blue = fair coin, orange = 90%-heads coin), grey = best possible bill, red = wasted bits.
+// ===== CONFIG =====
+const W = 1280, H = 720;
+const DURATION = 78;
+const PARAMS = new URLSearchParams(location.search);
+const THEMES = {
+  warm: { bg: '#f4f4f1', card: '#fcfcfb', surf: '#efeee9', line: '#dcdbd4', ink: '#0b0b0b', ink2: '#52514e', muted: '#6b6a65',
+          grey: '#a3a29c', orange: '#eb6834', orangeT: '#b8481c', blue: '#246abd', blueT: '#1d5aa8',
+          red: '#d93b3b', redT: '#b8282a', vio: '#6250d6', vioT: '#5040c0', green: '#1baf7a', greenT: '#0d7a52' },
+  dark: { bg: '#121211', card: '#1a1a19', surf: '#242422', line: '#353532', ink: '#f0efec', ink2: '#c3c2b7', muted: '#8e8d86',
+          grey: '#6f6e68', orange: '#e8703f', orangeT: '#f2925f', blue: '#4a93ea', blueT: '#7ab0f2',
+          red: '#e05a5a', redT: '#f08080', vio: '#9085e9', vioT: '#a89ef0', green: '#199e70', greenT: '#3cc99a' },
+};
+const THEME = PARAMS.get('theme') || 'warm';
+const C = THEMES[THEME] || THEMES.warm;
+const FONT = '"Inter", "Segoe UI", Arial, sans-serif';
+
+// ===== HELPERS =====
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const grow = (r, a, d = 1.0) => easeInOut(clamp((r - a) / d));
+const rrect = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+function txt(s, x, y, size, weight = 400, color = C.ink, align = 'left') {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color;
+  ctx.textAlign = align; ctx.fillText(s, x, y); ctx.textAlign = 'left';
+}
+function tw(s, size, weight = 400) { ctx.font = `${weight} ${size}px ${FONT}`; return ctx.measureText(s).width; }
+// a line of [text, colour or null, bold?] pieces
+function rich(parts, x, y, size, align = 'left') {
+  const total = parts.reduce((a, [s, , b]) => a + tw(s, size, b ? 800 : 400), 0);
+  let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  for (const [s, col, b] of parts) { txt(s, cx, y, size, b ? 800 : 400, col || C.ink); cx += tw(s, size, b ? 800 : 400); }
+}
+function card(x, y, w, h) { rrect(x, y, w, h, 14); ctx.fillStyle = C.card; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.line; ctx.stroke(); }
+function dotc(x, y, r, col) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = col; ctx.fill(); }
+
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+document.getElementById('stage').style.cssText += `width:${W}px;height:${H}px`;
+const ctx = cv.getContext('2d', { willReadFrequently: true });
+
+// ===== STORY =====
+const STEPS = ['The plan', 'Message lengths', 'Right guess', 'Wrong guess', 'Cross-entropy', 'Wasted bits'];
+const START = [0, 11, 23, 35, 50, 63];          // seconds; the last step runs to DURATION, then a hard cut
+const LX = 80, RX = 660, CW = 540, CY = 148, CH = 336;   // left and right cards
+
+// 100 tosses of the fair coin, exactly 50 tails, in a fixed shuffled order
+const TOSSES = (() => {
+  const a = Array.from({ length: 100 }, (_, i) => i < 50);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;                                       // true = tails
+})();
+
+// ===== PARTS =====
+function stepBar(cur, cy) {
+  const size = 19, h = 38, gap = 8;
+  const ws = STEPS.map(n => tw(n, size, 700) + 30);
+  let x = W / 2 - (ws.reduce((a, b) => a + b, 0) + gap * (STEPS.length - 1)) / 2;
+  STEPS.forEach((n, i) => {
+    const on = i === cur;
+    rrect(x, cy - h / 2, ws[i], h, h / 2);
+    ctx.fillStyle = on ? C.ink : C.card; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = on ? C.ink : C.line; ctx.stroke();
+    txt(n, x + ws[i] / 2, cy + 7, size, 700, on ? C.bg : C.muted, 'center');
+    x += ws[i] + gap;
+  });
+}
+// a coin card in the left column: small label, coin name, heads/tails chance bar
+function coinCard(y, label, name, p, col, colT, g = 1) {
+  card(LX, y, CW, 160);
+  txt(label, LX + 24, y + 34, 20, 400, C.ink2);
+  txt(name, LX + 24, y + 68, 26, 800, colT);
+  const bx = LX + 24, bw = CW - 48, by = y + 84, bh = 28;
+  rrect(bx, by, bw, bh, 6); ctx.fillStyle = C.surf; ctx.fill();
+  if (g > 0) {
+    rrect(bx, by, bw * p * g, bh, 6); ctx.fillStyle = col; ctx.fill();
+    rrect(bx + bw * p, by, bw * (1 - p) * g, bh, 6); ctx.fillStyle = C.grey; ctx.fill();
+  }
+  txt(`heads ${Math.round(p * 100)}%`, bx, by + 58, 20, 700, colT);
+  txt(`tails ${Math.round((1 - p) * 100)}%`, bx + bw, by + 58, 20, 700, C.ink2, 'right');
+}
+const FAIR = () => [C.blue, C.blueT], NINE = () => [C.orange, C.orangeT];
+// a horizontal bill bar made of [bits, colour] segments, 250 px per bit
+const PXB = 250;
+function billBar(x, y, segs, g = 1, h = 30) {
+  rrect(x, y, PXB * 1.8, h, 6); ctx.fillStyle = C.surf; ctx.fill();
+  let cx = x;
+  for (const [b, col] of segs) { const w = PXB * b * g; if (w > 0.5) { ctx.fillStyle = col; ctx.fillRect(cx, y, w, h); } cx += w; }
+}
+// formula box at the bottom; each line is [parts] or {parts, size}
+function formulaBox(lines) {
+  rrect(60, 500, W - 120, 200, 14); ctx.fillStyle = C.card; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = C.line; ctx.stroke();
+  lines.forEach((l, i) => { if (l) rich(l.parts || l, 88, 542 + i * 42, l.size || (i === 3 ? 22 : 24)); });
+}
+const LEN = [['message length = −log₂(the chance you expect)', null, 1], ['   its surprise: the rarer, the longer', C.muted]];
+
+// ===== STEPS =====
+function plan(r) {
+  card(LX, CY, CW, CH);
+  txt('You text every toss to a friend', LX + 24, CY + 46, 27, 800);
+  if (r >= .8) { txt('Texting costs money:', LX + 24, CY + 98, 23, 400, C.ink2); txt('shorter messages are cheaper.', LX + 24, CY + 130, 23, 400, C.ink2); }
+  if (r >= 2.2) txt('First you agree on a plan, a secret code:', LX + 24, CY + 182, 23, 700);
+  if (r >= 3.4) {
+    rich([['expected ', null], ['often', null, 1], ['  →  ', C.muted], ['short', null, 1], [' message', null]], LX + 44, CY + 232, 23);
+    rrect(LX + 410, CY + 214, 34, 22, 5); ctx.fillStyle = C.grey; ctx.fill();
+  }
+  if (r >= 4.6) {
+    rich([['expected ', null], ['rarely', null, 1], ['  →  ', C.muted], ['long', null, 1], [' message', null]], LX + 44, CY + 284, 23);
+    rrect(LX + 410, CY + 266, 104, 22, 5); ctx.fillStyle = C.grey; ctx.fill();
+  }
+  card(RX, CY, CW, CH);
+  txt('Two letters, two coins', RX + 24, CY + 46, 27, 800);
+  if (r >= 6) {
+    txt('q', RX + 40, CY + 140, 64, 800, C.orangeT);
+    rich([['the coin you ', null], ['think', null, 1], [' you have', null]], RX + 110, CY + 112, 23);
+    rich([['it makes the ', C.ink2], ['plan', C.orangeT, 1]], RX + 110, CY + 146, 23);
+  }
+  if (r >= 7.4) {
+    txt('p', RX + 40, CY + 262, 64, 800, C.blueT);
+    rich([['the coin you ', null], ['really', null, 1], [' have', null]], RX + 110, CY + 234, 23);
+    rich([['it makes the ', C.ink2], ['results', C.blueT, 1]], RX + 110, CY + 268, 23);
+  }
+  formulaBox([r >= 4.6 ? LEN : null,
+    r >= 6 ? [['q', C.orangeT, 1], [' = your guess: in this story, a coin that lands heads ', null], ['90%', C.orangeT, 1], [' of the time', null]] : null,
+    r >= 7.4 ? [['p', C.blueT, 1], [' = the real coin: in this story, a ', null], ['fair', C.blueT, 1], [' coin', null]] : null,
+    r >= 8.6 ? [['The plan comes from what you think. The results come from what is real.', C.ink2]] : null]);
+}
+
+function lengths(r) {
+  coinCard(CY, 'plan for a fair coin', 'Fair coin', .5, ...FAIR());
+  coinCard(CY + 176, 'plan for a 90%-heads coin', '90% heads coin', .9, ...NINE());
+  card(RX, CY, CW, CH);
+  txt('Message lengths, in bits', RX + 24, CY + 42, 25, 800);
+  const row = (y, name, bits, eq, col, colT, g) => {
+    txt(name, RX + 24, y + 18, 21, 400, C.ink2);
+    if (g > 0) { rrect(RX + 96, y, Math.max(4, 70 * bits * g), 24, 5); ctx.fillStyle = col; ctx.fill(); }
+    if (g >= 1) txt(eq, RX + CW - 22, y + 18, 21, 700, colT, 'right');
+  };
+  const g1 = grow(r, 1, 1.2), g2 = grow(r, 3.6, 1.4);
+  txt('fair plan', RX + 24, CY + 84, 20, 800, C.blueT);
+  row(CY + 98, 'heads', 1, '−log₂ 0.5 = 1', C.blue, C.blueT, g1);
+  row(CY + 134, 'tails', 1, '−log₂ 0.5 = 1', C.blue, C.blueT, g1);
+  if (r >= 3.2) {
+    txt('90% plan', RX + 24, CY + 202, 20, 800, C.orangeT);
+    row(CY + 216, 'heads', .152, '−log₂ 0.9 = 0.152', C.orange, C.orangeT, g2);
+    row(CY + 252, 'tails', 3.32, '−log₂ 0.1 = 3.32', C.orange, C.orangeT, g2);
+  }
+  if (r >= 6) txt('common → short,  rare → long', RX + 24, CY + 316, 20, 400, C.muted);
+  formulaBox([LEN,
+    r >= 2.2 ? [['fair plan:  ', C.blueT, 1], ['heads and tails each get −log₂(0.5) = ', null], ['1 bit', C.blueT, 1]] : null,
+    r >= 5 ? [['90% plan:  ', C.orangeT, 1], ['heads −log₂(0.9) = ', null], ['0.152 bits', C.orangeT, 1], [',  tails −log₂(0.1) = ', null], ['3.32 bits', C.orangeT, 1]] : null,
+    r >= 6.6 ? [['The 90% plan makes heads tiny and tails long: tails is expected only 1 time in 10.', C.ink2]] : null]);
+}
+
+function rightGuess(r) {
+  coinCard(CY, 'real coin = plan', 'Fair coin, fair plan', .5, ...FAIR());
+  coinCard(CY + 176, 'real coin = plan', '90% coin, 90% plan', .9, ...NINE());
+  card(RX, CY, CW, CH);
+  txt('Bill per toss when the guess is right', RX + 24, CY + 42, 25, 800);
+  const g1 = grow(r, 1, 1.4), g2 = grow(r, 3.8, 1.4);
+  txt('fair coin', RX + 24, CY + 92, 21, 700, C.blueT);
+  if (g1 >= 1) txt('1 bit', RX + CW - 24, CY + 92, 24, 800, C.blueT, 'right');
+  billBar(RX + 24, CY + 106, [[1, C.blue]], g1);
+  if (r >= 3.4) {
+    txt('90% heads coin', RX + 24, CY + 182, 21, 700, C.orangeT);
+    if (g2 >= 1) txt('0.47 bits', RX + CW - 24, CY + 182, 24, 800, C.orangeT, 'right');
+    billBar(RX + 24, CY + 196, [[.47, C.orange]], g2);
+  }
+  if (r >= 6) rich([['the cheapest bill possible: the ', C.ink2], ['entropy', C.vioT, 1]], RX + 24, CY + 290, 22);
+  formulaBox([[['bill per toss = Σ (how often) × (message length)', null, 1]],
+    r >= 1.6 ? [['fair:  ', C.blueT, 1], ['0.5 × 1 + 0.5 × 1 = ', null], ['1 bit', C.blueT, 1]] : null,
+    r >= 4.4 ? [['90%:  ', C.orangeT, 1], ['0.9 × 0.152 + 0.1 × 3.32 = 0.137 + 0.332 = ', null], ['0.47 bits', C.orangeT, 1]] : null,
+    r >= 6.6 ? [['When the plan fits the coin, you pay the ', C.ink2], ['entropy', C.vioT, 1], [': the cheapest bill possible.', C.ink2]] : null]);
+}
+
+function wrongGuess(r) {
+  coinCard(CY, 'your plan q: what you think', '90% heads coin', .9, ...NINE());
+  coinCard(CY + 176, 'real coin p: what happens', 'Fair coin', .5, ...FAIR());
+  card(RX, CY, CW, CH);
+  txt('100 tosses of the real coin', RX + 24, CY + 42, 25, 800);
+  const n = Math.floor(clamp((r - 1) / 8) * 100);
+  const gx = RX + 24, gy = CY + 64, cs = 22, gp = 3;
+  let nh = 0, nt = 0;
+  for (let i = 0; i < 100; i++) {
+    const x = gx + (i % 10) * (cs + gp), y = gy + Math.floor(i / 10) * (cs + gp);
+    rrect(x, y, cs, cs, 4);
+    if (i < n) {
+      const t = TOSSES[i]; t ? nt++ : nh++;
+      ctx.fillStyle = t ? C.red : C.surf; ctx.fill();
+      txt(t ? 'T' : 'H', x + cs / 2, y + 16, 13, 800, t ? '#ffffff' : C.ink2, 'center');
+    } else { ctx.lineWidth = 1.5; ctx.strokeStyle = C.line; ctx.stroke(); }
+  }
+  const tx = RX + 290;
+  rich([['heads: ', C.ink2], [String(nh), null, 1], [' × 0.152', null]], tx, CY + 96, 22);
+  rich([['≈ ', C.ink2], [`${Math.round(nh * .152)} bits`, null, 1]], tx, CY + 126, 22);
+  rich([['tails: ', C.ink2], [String(nt), C.redT, 1], [' × 3.32', C.redT]], tx, CY + 182, 22);
+  rich([['≈ ', C.ink2], [`${Math.round(nt * 3.32)} bits`, C.redT, 1]], tx, CY + 212, 22);
+  if (n >= 100) {
+    rich([['total ≈ ', null], ['174 bits', null, 1]], tx, CY + 270, 24);
+    txt('knowing the truth: 100', tx, CY + 302, 20, 400, C.muted);
+  }
+  formulaBox([[['Now the guess is wrong: ', null, 1], ['you planned for rare tails, but tails comes ', null], ['half', null, 1], [' the time.', null]],
+    r >= 9.6 ? [['50 heads × 0.152 ≈ 8 bits   +   ', null], ['50 tails × 3.32 ≈ 166 bits', C.redT, 1], ['   =   174 bits', null, 1]] : null,
+    r >= 10.8 ? [['174 bits ÷ 100 tosses ≈ ', null], ['1.74 bits per toss', C.redT, 1], ['   (knowing the truth: 1 bit per toss)', C.muted]] : null,
+    r >= 12 ? [['Every tails costs the long message, 3.32 bits, and tails keeps coming.', C.ink2]] : null]);
+}
+
+function crossEntropy(r) {
+  card(LX, CY, CW, CH);
+  txt('One change from entropy', LX + 24, CY + 42, 25, 800);
+  txt('entropy', LX + 24, CY + 92, 20, 400, C.ink2);
+  rich([['H(p) = −Σ p(x) log₂ p(x)', null, 1]], LX + 24, CY + 126, 26);
+  if (r >= 1.4) {
+    txt('cross-entropy', LX + 24, CY + 180, 20, 400, C.ink2);
+    rich([['H(p, q) = −Σ ', null, 1], ['p(x)', C.blueT, 1], [' log₂ ', null, 1], ['q(x)', C.orangeT, 1]], LX + 24, CY + 214, 26);
+  }
+  if (r >= 3) { dotc(LX + 34, CY + 262, 9, C.blue); rich([['how often: ', C.ink2], ['the real coin p', C.blueT, 1]], LX + 54, CY + 269, 21); }
+  if (r >= 4) { dotc(LX + 34, CY + 300, 9, C.orange); rich([['message length: ', C.ink2], ['your guess q', C.orangeT, 1]], LX + 54, CY + 307, 21); }
+  card(RX, CY, CW, CH);
+  txt('Bill per toss', RX + 24, CY + 42, 25, 800);
+  const g1 = grow(r, 5.2, 1.6);
+  txt('wrong guess: plan 90%, coin fair', RX + 24, CY + 92, 20, 700, C.ink2);
+  if (g1 >= 1) txt('1.74 bits', RX + CW - 24, CY + 92, 24, 800, C.redT, 'right');
+  billBar(RX + 24, CY + 106, [[.076, C.orangeT], [1.661, C.orange]], g1);
+  if (g1 >= 1) {
+    txt('heads 0.076', RX + 24, CY + 162, 19, 400, C.muted);
+    txt('tails 1.661', RX + 24 + PXB * 1.737, CY + 162, 19, 700, C.orangeT, 'right');
+  }
+  txt('right guess: plan fair', RX + 24, CY + 222, 20, 700, C.ink2);
+  txt('1 bit', RX + CW - 24, CY + 222, 24, 800, C.ink2, 'right');
+  billBar(RX + 24, CY + 236, [[1, C.grey]], 1);
+  formulaBox([[['cross-entropy:  H(p, q) = −Σ ', null, 1], ['p(x)', C.blueT, 1], [' log₂ ', null, 1], ['q(x)', C.orangeT, 1]],
+    r >= 5.2 ? [['= ', null], ['0.5', C.blueT, 1], [' × (−log₂ ', null], ['0.9', C.orangeT, 1], [')  +  ', null], ['0.5', C.blueT, 1], [' × (−log₂ ', null], ['0.1', C.orangeT, 1], [')', null]] : null,
+    r >= 6.8 ? [['= 0.5 × 0.152 + 0.5 × 3.32 = 0.076 + 1.661 ≈ ', null], ['1.74 bits', C.redT, 1]] : null,
+    r >= 8.2 ? [['That 1.74 is the ', C.ink2], ['cross-entropy', C.ink, 1], [': your bill when you act on a guess.', C.ink2]] : null]);
+}
+
+function wasted(r) {
+  card(LX, CY, CW, CH);
+  txt('Two wrong guesses: bill per toss', LX + 24, CY + 42, 25, 800);
+  const g1 = grow(r, 1, 1.4), g2 = grow(r, 3.4, 1.4);
+  const seg = (x, y, b, label, col) => { if (PXB * b > 40) txt(label, x + PXB * b / 2, y + 22, 18, 800, '#ffffff', 'center'); };
+  rich([['real ', C.ink2], ['fair', C.blueT, 1], [', plan ', C.ink2], ['90%', C.orangeT, 1], ['  (the story)', C.muted]], LX + 24, CY + 92, 20);
+  billBar(LX + 24, CY + 106, [[1, C.grey], [.737, C.red]], g1);
+  if (g1 >= 1) {
+    seg(LX + 24, CY + 106, 1, '1', C.grey); seg(LX + 24 + PXB, CY + 106, .737, '+0.74', C.red);
+    txt('= 1.74', LX + CW - 24, CY + 160, 22, 800, C.ink, 'right');
+  }
+  if (r >= 3) {
+    rich([['real ', C.ink2], ['90%', C.orangeT, 1], [', plan ', C.ink2], ['fair', C.blueT, 1], ['  (the reverse)', C.muted]], LX + 24, CY + 202, 20);
+    billBar(LX + 24, CY + 216, [[.47, C.grey], [.53, C.red]], g2);
+    if (g2 >= 1) {
+      seg(LX + 24, CY + 216, .47, '0.47', C.grey); seg(LX + 24 + PXB * .47, CY + 216, .53, '+0.53', C.red);
+      txt('= 1', LX + CW - 24, CY + 270, 22, 800, C.ink, 'right');
+    }
+  }
+  if (r >= 5) {
+    dotc(LX + 34, CY + 306, 9, C.grey); txt('entropy (best possible)', LX + 50, CY + 313, 19, 400, C.ink2);
+    dotc(LX + 300, CY + 306, 9, C.red); txt('wasted bits: KL', LX + 316, CY + 313, 19, 700, C.redT);
+  }
+  card(RX, CY, CW, CH);
+  txt('Takeaway', RX + 24, CY + 42, 25, 800);
+  if (r >= 5.6) rich([['✓ ', C.greenT, 1], ['right guess: you pay the ', null], ['entropy', C.vioT, 1]], RX + 24, CY + 88, 22);
+  if (r >= 6.4) rich([['✗ ', C.redT, 1], ['wrong guess: you pay the ', null], ['cross-entropy', null, 1]], RX + 24, CY + 124, 22);
+  if (r >= 7.2) {
+    rich([['The difference is the ', null], ['KL divergence', C.redT, 1], [':', null]], RX + 24, CY + 172, 22);
+    txt('the wasted bits.', RX + 24, CY + 202, 22, 400, C.ink);
+  }
+  if (r >= 8.6) {
+    txt('It depends on the direction, because', RX + 24, CY + 248, 21, 400, C.ink2);
+    rich([['the ', C.ink2], ['real', null, 1], [' coin decides how often', C.ink2]], RX + 24, CY + 278, 21);
+    txt('each mistake happens.', RX + 24, CY + 308, 21, 400, C.ink2);
+  }
+  formulaBox([[['H(p, q) = H(p) + KL(p‖q):    ', null, 1], ['1.74 = 1 + 0.74', C.redT, 1], ['    reverse:  ', C.muted], ['1 = 0.47 + 0.53', C.redT, 1]],
+    r >= 9.8 ? [['Too sure: ', null, 1], ['tails costs 3.32 bits and comes half the time  →  ', null], ['0.74', C.redT, 1], [' wasted', null]] : null,
+    r >= 11 ? [['Too careful: ', null, 1], ['1 bit for everything, on a 90% coin  →  only ', null], ['0.53', C.redT, 1], [' wasted', null]] : null,
+    r >= 12.2 ? [['KL(p‖q) = 0.74 ≠ KL(q‖p) = 0.53: calling a common result rare costs the most.', C.ink2]] : null]);
+}
+
+// ===== DRAW =====
+function draw(t) {
+  const s = t >= DURATION ? 0 : t;        // hard cut back to the first step, no fade
+  let cur = 0;
+  for (let i = 0; i < START.length; i++) if (s >= START[i]) cur = i;
+  const r = s - START[cur];
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  txt('Cross-entropy: the cost of a wrong guess', W / 2, 54, 34, 800, C.ink, 'center');
+  stepBar(cur, 104);
+  [plan, lengths, rightGuess, wrongGuess, crossEntropy, wasted][cur](r);
+}
+
+// ===== CLOCK =====
+window.seek = s => draw(clamp(s, 0, DURATION));
+window.DURATION = DURATION; window.W = W; window.H = H;
+window.ready = document.fonts.ready.then(() => { window.seek(0); return true; });
+if (!location.search.includes('render')) {
+  const t0 = performance.now();
+  (function loop() { window.seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
