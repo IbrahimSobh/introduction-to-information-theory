@@ -18,7 +18,7 @@
 // (blue = fair coin, orange = 90%-heads coin), grey = best possible bill, red = wasted bits.
 // ===== CONFIG =====
 const W = 1280, H = 720;
-const DURATION = 78;
+const DURATION = 80;
 const PARAMS = new URLSearchParams(location.search);
 const THEMES = {
   warm: { bg: '#f4f4f1', card: '#fcfcfb', surf: '#efeee9', line: '#dcdbd4', ink: '#0b0b0b', ink2: '#52514e', muted: '#6b6a65',
@@ -293,7 +293,7 @@ function wasted(r) {
   formulaBox([[['H(p, q) = H(p) + KL(p‖q):    ', null, 1], ['1.74 = 1 + 0.74', C.redT, 1], ['    reverse:  ', C.muted], ['1 = 0.47 + 0.53', C.redT, 1]],
     r >= 9.8 ? [['Too sure: ', null, 1], ['tails costs 3.32 bits and comes half the time  →  ', null], ['0.74', C.redT, 1], [' wasted', null]] : null,
     r >= 11 ? [['Too careful: ', null, 1], ['1 bit for everything, on a 90% coin  →  only ', null], ['0.53', C.redT, 1], [' wasted', null]] : null,
-    r >= 12.2 ? [['KL(p‖q) = 0.74 ≠ KL(q‖p) = 0.53: calling a common result rare costs the most.', C.ink2]] : null]);
+    r >= 12 ? [['KL(p‖q) = 0.74 ≠ KL(q‖p) = 0.53: calling a common result rare costs the most.', C.ink2]] : null]);
 }
 
 // ===== DRAW =====
