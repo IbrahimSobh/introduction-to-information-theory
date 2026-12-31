@@ -2132,13 +2132,13 @@ decoded = [majority(received[i:i + 3])
 
   <h3>Step by step: comparing two distributions</h3>
   <p>Cross-entropy is often used to measure how <b>different</b> two distributions are: the more q disagrees with p, the larger H(p,q). Take the two coins from the story above. A random variable X (lesson 5) is the result of one toss, with two possible events: heads or tails. Two distributions describe it:</p>
-  <table class="cx" style="max-width:520px">
+  <div style="overflow-x:auto"><table class="cx" style="max-width:520px">
     <thead><tr><th>Event</th><th>p: the real coin, a <b style="color:var(--s1-text)">fair coin</b></th><th>q: your belief, a <b style="color:var(--hot-text)">90%-heads coin</b></th></tr></thead>
     <tbody>
       <tr><td><b>heads</b></td><td>0.50</td><td>0.90</td></tr>
       <tr><td><b>tails</b></td><td>0.50</td><td>0.10</td></tr>
     </tbody>
-  </table>
+  </table></div>
   <p>Both columns add up to 1 (0.50 + 0.50 = 1 and 0.90 + 0.10 = 1). In the demo, p's bars are blue and q's bars are orange, the colours of the two coins in lesson 4. The demo computes the formula one event at a time. Pick a direction: <b>H(p, q)</b> takes the weights (how often each event happens) from p and the surprises from q, as in the story; <b>H(q, p)</b> swaps the roles: a 90%-heads coin is tossed, but the code is built for a fair coin. The bar at the bottom adds each event's term, so you can see which event costs the most.</p>
 
   <style>
