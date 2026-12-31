@@ -1358,7 +1358,7 @@ for name, p in events.items():
       why: "−log₂(1/8) = log₂(8) = 3 bits (8 → 4 → 2 → 1 is three halvings)." },
     { q: "What is the surprise of an event that is certain to happen (p = 1)?", options: ["0 bits", "1 bit", "Infinite", "It depends on the event"], answer: 0,
       why: "−log₂(1) = 0: a certain event brings no new information." },
-    { q: "One bit of information is…", options: ["one letter of text", "the answer to one fair yes/no question", "eight binary digits", "any surprising message"], answer: 1,
+    { q: "One bit of information is…", options: ["one letter of text, stored as a computer code", "the answer to one fair yes/no question", "eight binary digits stored next to each other", "any message that surprises the person reading it"], answer: 1,
       why: "A fair yes/no answer halves the options, and that is exactly 1 bit." },
   ]);
 })();
@@ -1567,7 +1567,7 @@ print(entropy([0.25] * 4))  # 2.0`, "entropy.py");
   say("Drag the slider or pick a preset. The orange curve shows the entropy for every possible bias; the blue dot is your coin.");
 
   DS.quiz(document.querySelector("#entropy .quizbox"), [
-    { q: "For a coin, when is the entropy highest?", options: ["When it always lands heads", "When heads has probability 0.9", "It is the same for every coin", "When heads and tails are equally likely"], answer: 3,
+    { q: "For a coin, when is the entropy highest?", options: ["When it always lands heads, on every toss", "When heads has probability 0.9 and tails has 0.1", "Never: it is the same for every coin", "When heads and tails are equally likely"], answer: 3,
       why: "Entropy is largest when you are most unsure: a fair 50/50 coin gives 1 bit." },
     { q: "What is the entropy of a coin that always lands heads?", options: ["0 bits", "1 bit", "0.5 bits", "2 bits"], answer: 0,
       why: "The outcome is certain, so there is no surprise on average: H = 0." },
@@ -1717,9 +1717,9 @@ H_X_given_Y = H_X - I          # 0.72`, "mutual_information.py");
   DS.quiz(document.querySelector("#mutual .quizbox"), [
     { q: "Two coins are tossed separately and don't affect each other. What is their mutual information?", options: ["1 bit", "2 bits", "0 bits", "It depends on the result"], answer: 2,
       why: "Independent things share nothing: knowing one coin tells you nothing about the other, so I = 0." },
-    { q: "Which formula gives the mutual information?", options: ["I(X;Y) = H(X) + H(Y) − H(X,Y)", "I(X;Y) = H(X) × H(Y)", "I(X;Y) = H(X,Y) + H(X)", "I(X;Y) = H(X) ÷ H(Y)"], answer: 0,
+    { q: "Which formula gives the mutual information?", options: ["I(X;Y) = H(X) + H(Y) − H(X,Y)", "I(X;Y) = H(X) × H(Y) − H(X,Y)", "I(X;Y) = H(X) + H(Y) + H(X,Y)", "I(X;Y) = H(X,Y) − H(X) − H(Y)"], answer: 0,
       why: "Adding both entropies counts the shared part twice; subtracting the joint entropy leaves just the shared part." },
-    { q: "What does the conditional entropy H(X|Y) measure?", options: ["The information X and Y share", "The uncertainty about X that is left after you know Y", "The entropy of Y alone", "The total uncertainty of the pair"], answer: 1,
+    { q: "What does the conditional entropy H(X|Y) measure?", options: ["The information that X and Y share with each other", "The uncertainty about X that is left after you know Y", "The entropy of Y alone, when you ignore X", "The total uncertainty of X and Y taken together"], answer: 1,
       why: "\"|\" means \"given\": H(X|Y) is the doubt about X that remains once Y is known." },
   ]);
 })();
@@ -1884,7 +1884,7 @@ print(len(encoded) / len(text))   # 1.75`, "compress.py");
   reset();
 
   DS.quiz(document.querySelector("#compression .quizbox"), [
-    { q: "What is the main trick of compression?", options: ["Delete every second letter", "Give short codes to common symbols and long codes to rare ones", "Use 8 bits for every letter", "Send the message twice"], answer: 1,
+    { q: "What is the main trick of compression?", options: ["Delete every second letter and let the reader guess the rest", "Give common symbols short codes and rare ones long codes", "Use exactly 8 bits for every letter, both common and rare ones", "Send the message twice, so that fewer mistakes can happen"], answer: 1,
       why: "Common symbols appear often, so making them short saves the most bits on average." },
     { q: "What sets the limit for lossless compression?", options: ["The size of the hard disk", "The number of letters in the alphabet", "The speed of the computer", "The entropy of the source"], answer: 3,
       why: "On average, no lossless code can use fewer bits per symbol than the entropy." },
@@ -2084,11 +2084,11 @@ decoded = [majority(received[i:i + 3])
   reset();
 
   DS.quiz(document.querySelector("#noise .quizbox"), [
-    { q: "How do error-correcting codes protect a message?", options: ["By removing all redundancy", "By sending the message faster", "By adding planned extra bits (redundancy)", "By making the channel quieter"], answer: 2,
+    { q: "How do error-correcting codes protect a message?", options: ["By removing all extra bits (redundancy)", "By sending the message at a higher speed", "By adding planned extra bits (redundancy)", "By making the channel itself quieter"], answer: 2,
       why: "The extra bits let the receiver detect or fix bits that the noise flipped." },
-    { q: "What can a single parity bit do?", options: ["Detect one flipped bit, but not fix it", "Fix any number of flipped bits", "Fix one flipped bit", "Nothing at all"], answer: 0,
+    { q: "What can a single parity bit do?", options: ["Detect one flipped bit, but not fix it", "Fix any number of flipped bits in a block", "Find and fix one flipped bit in a block", "Nothing, because it is only one bit"], answer: 0,
       why: "An odd count of 1s shows that a bit flipped, but not which one, so the block must be sent again." },
-    { q: "What is channel capacity?", options: ["The number of wires in a cable", "The highest rate at which information can be sent with almost no errors", "The amount of noise in the channel", "The size of the largest message"], answer: 1,
+    { q: "What is channel capacity?", options: ["The number of wires that fit side by side inside one cable", "The highest rate that still allows almost no errors", "The amount of noise that the channel adds to each message", "The size of the largest message that the channel can store"], answer: 1,
       why: "Shannon proved that below the capacity, smart codes can make errors as rare as you like." },
   ]);
 })();
@@ -2382,11 +2382,11 @@ KL = CE - H               # 0.25 (extra)`, "cross_entropy.py");
   say("Your belief starts uniform (1/4 for each weather). Drag the sliders or pick a preset; the red part of the bar is what your wrong belief costs.");
 
   DS.quiz(document.querySelector("#crossentropy .quizbox"), [
-    { q: "What does cross-entropy H(p,q) measure?", options: ["The entropy of q alone", "How often p and q agree", "Your average surprise when the truth is p but you believe q", "The number of outcomes"], answer: 2,
+    { q: "What does cross-entropy H(p,q) measure?", options: ["The entropy of your belief q, ignoring the true p", "How often the truth p and your belief q agree", "Your average surprise when the truth is p but you believe q", "The number of outcomes that both p and q allow"], answer: 2,
       why: "Outcomes happen with the true probabilities p, but each surprise is measured with your belief q." },
-    { q: "When is the KL divergence KL(p‖q) equal to 0?", options: ["When q is the same as p", "When p is uniform", "When q is uniform", "Never"], answer: 0,
+    { q: "When is the KL divergence KL(p‖q) equal to 0?", options: ["When q is the same as p", "When p is uniform, whatever q is", "When q is uniform, whatever p is", "Never, for any p and q"], answer: 0,
       why: "KL is the extra cost of a wrong belief; with the correct belief there is no extra cost." },
-    { q: "Is KL(p‖q) always equal to KL(q‖p)?", options: ["Yes, always", "No, the two directions usually differ", "Only for coins", "Only when both are 0.5"], answer: 1,
+    { q: "Is KL(p‖q) always equal to KL(q‖p)?", options: ["Yes, because both compare the same p and q", "No, the two directions usually differ", "Only for coins, because they have two sides", "Only when both p and q are exactly 0.5"], answer: 1,
       why: "KL is not symmetric: for the two coins (a fair coin and a 90%-heads coin) the two directions give 0.737 and 0.531 bits." },
   ]);
 })();
@@ -2971,9 +2971,9 @@ print(round(avg, 2), round(perplexity, 1))
   DS.quiz(document.querySelector("#ai .quizbox"), [
     { q: "A classifier gives the correct answer probability 0.5. What is its cross-entropy loss in bits?", options: ["0 bits", "0.5 bits", "2 bits", "1 bit"], answer: 3,
       why: "loss = −log₂(q(y)) = −log₂(0.5) = 1 bit." },
-    { q: "How does a decision tree choose its next question?", options: ["It picks the question with the highest information gain", "It picks a random question", "It always asks about the weather first", "It picks the question with the most possible answers"], answer: 0,
+    { q: "How does a decision tree choose its next question?", options: ["It picks the question with the highest information gain", "It picks one of the remaining questions at random", "It always asks about the weather before anything else", "It picks the question with the most possible answers"], answer: 0,
       why: "Information gain = entropy before − average entropy after; the tree picks the largest drop." },
-    { q: "A language model has a perplexity of 4 on some text. What does that mean?", options: ["It made 4 mistakes", "On average it was as unsure as choosing between 4 equally likely words", "The text has 4 words", "It is 4 times faster"], answer: 1,
+    { q: "A language model has a perplexity of 4 on some text. What does that mean?", options: ["It made 4 mistakes in every 100 words that it tried to predict", "On average it was as unsure as with 4 equally likely words", "The text has only 4 different words, which it repeats many times", "It reads the text 4 times faster than a normal model can"], answer: 1,
       why: "Perplexity = 2^(average surprise); 4 = 2², so the average surprise was 2 bits, like 4 equal choices." },
   ]);
 })();
@@ -3112,27 +3112,27 @@ print(round(avg, 2), round(perplexity, 1))
   const finalQs = [
     { q: "What is <code>log₂(8)</code>?", options: ["2", "3", "4", "8"], answer: 1,
       why: "2³ = 2 × 2 × 2 = 8, so log₂(8) = 3. (Lesson 1)" },
-    { q: "In Shannon's theory, what does information measure?", options: ["The meaning of a message", "The length of a message in letters", "How much a message reduces uncertainty", "How important the sender is"], answer: 2,
+    { q: "In Shannon's theory, what does information measure?", options: ["The exact meaning of a message", "The length of a message, counted in letters", "How much a message reduces uncertainty", "How important the sender is to you"], answer: 2,
       why: "Information is about what you did not know before, not about meaning. (Lesson 2)" },
     { q: "A coin shows heads (surprise 1 bit) and a die shows 6 (surprise ≈ 2.58 bits). What is the surprise of both happening together?", options: ["≈ 3.58 bits", "≈ 2.58 bits", "1 bit", "≈ 1.58 bits"], answer: 0,
       why: "Surprises of independent events add up: 1 + 2.58 = 3.58 bits, which equals log₂(12). (Lesson 3)" },
-    { q: "One bit of information is the amount you get from…", options: ["reading one letter", "a very surprising event", "eight binary digits", "the answer to one fair yes/no question"], answer: 3,
+    { q: "One bit of information is the amount you get from…", options: ["reading one letter of a normal English text", "a very surprising event that almost never happens", "eight binary digits stored next to each other", "the answer to one fair yes/no question"], answer: 3,
       why: "A fair yes/no answer cuts the options in half, which is exactly 1 bit. (Lesson 3)" },
     { q: "Which source has the highest entropy?", options: ["A city where it is always sunny", "A coin that lands heads 90% of the time", "A fair coin", "Four equally likely kinds of weather"], answer: 3,
       why: "Four equal outcomes give log₂(4) = 2 bits; a fair coin gives 1 bit, the others less. (Lesson 4)" },
-    { q: "The umbrella always matches the weather (Y is a copy of X). What is the mutual information I(X;Y)?", options: ["0", "H(X): all of X's entropy", "Half of H(X)", "It cannot be measured"], answer: 1,
+    { q: "The umbrella always matches the weather (Y is a copy of X). What is the mutual information I(X;Y)?", options: ["0: they share nothing", "H(X): all of X's entropy", "H(X) ÷ 2: half of X's entropy", "Unknown: it cannot be measured"], answer: 1,
       why: "Knowing Y tells you X exactly, so all the uncertainty about X is shared. (Lesson 5)" },
-    { q: "How does compression save bits?", options: ["Short codes for common symbols, long codes for rare ones", "The same long code for every symbol", "Removing the rarest symbols", "Sending only every second symbol"], answer: 0,
+    { q: "How does compression save bits?", options: ["Short codes for common symbols, long codes for rare ones", "The same long code for every symbol, common or rare", "Removing the rarest symbols before sending the text", "Sending only every second symbol of the message"], answer: 0,
       why: "Common symbols appear most often, so making them short saves the most on average. (Lesson 6)" },
-    { q: "Why does random data hardly compress?", options: ["Computers can't read it", "It is always too short", "All symbols are equally likely, so the entropy already equals the fixed-length code", "Random data has no bits"], answer: 2,
+    { q: "Why does random data hardly compress?", options: ["Computers can't read random data, so they have to leave it unchanged", "Random data is always too short for any code to make it smaller", "All symbols are equally likely, so there are no common ones to shorten", "Random data contains no bits, so there is nothing that a code could shorten"], answer: 2,
       why: "With no common symbols to shorten, the entropy limit equals the fixed length. (Lesson 6)" },
-    { q: "With Repeat ×3, what can the receiver do?", options: ["Fix any number of flipped bits", "Fix one flipped copy in each group of three by majority vote", "Only detect errors", "Nothing; repetition does not help"], answer: 1,
+    { q: "With Repeat ×3, what can the receiver do?", options: ["Fix any number of flipped bits by majority vote", "Fix one flipped copy in each group of three", "Only detect errors, then ask for the message again", "Nothing, because repetition does not help"], answer: 1,
       why: "If only one of the three copies flips, the other two win the vote. (Lesson 7)" },
-    { q: "What did Shannon prove about channel capacity?", options: ["Noise can always be removed completely", "Capacity is the same for every channel", "Faster sending always means more errors", "Below the capacity, smart codes can make errors as rare as you like"], answer: 3,
+    { q: "What did Shannon prove about channel capacity?", options: ["Noise can always be removed completely, even above the capacity", "Capacity is the same for every channel, noisy or perfectly quiet", "Faster sending always means more errors, even below the capacity", "Below the capacity, errors can be made as rare as you like"], answer: 3,
       why: "Capacity is a speed limit: below it reliable communication is possible, above it no code works. (Lesson 7)" },
-    { q: "KL divergence KL(p‖q) measures…", options: ["the extra bits you pay because your belief q differs from the truth p", "the entropy of p", "how many outcomes p has", "the noise in a channel"], answer: 0,
+    { q: "KL divergence KL(p‖q) measures…", options: ["the extra bits you pay when your belief q is not the truth p", "the entropy of the truth p on its own, without any belief", "the number of different outcomes that p and q have when counted together", "the noise that a channel adds to p before the receiver gets q"], answer: 0,
       why: "KL(p‖q) = H(p,q) − H(p), and it is 0 only when q = p. (Lesson 8)" },
-    { q: "Training a classifier with cross-entropy loss means…", options: ["making the model's probabilities equal for all answers", "making the model less sure of everything", "raising the probability the model gives to the correct answers", "adding more classes"], answer: 2,
+    { q: "Training a classifier with cross-entropy loss means…", options: ["making the model's probabilities equal for all answers", "making the model less sure about everything it predicts", "raising the probability of the correct answers", "adding more classes until the model makes no mistakes"], answer: 2,
       why: "Loss = −log₂(q(y)), where q(y) is the probability of the correct answer y, so it falls as that probability rises. (Lesson 9)" },
   ];
   const fq = document.getElementById("finalQuizBox");
